@@ -121,3 +121,23 @@ Classification: VERIFIED = executed here and observed; IMPLEMENTED = coded and u
 | Admission (Sim Hours Import & check) | BLOCKED (tool not available here) | |
 
 Defects found and fixed during this pass: `cacheWrite:0` priced as $0 (`0 ?? input`); candidate chosen in `index.js` but a different one priced in policy; engine could pick economy for sensitive work when only task text was inspected; failed provider calls counted as zero-cost calls; pending decision lost on error paths; no LLM timeout.
+
+---
+
+## Phase One final audit (2026-12-08)
+
+Commands run and observed: `npm run check` OK; `npm test` 59 pass / 0 fail (58 tests + `helpers.js`); `npm audit` 0 vulnerabilities; `docker compose -f docker/compose.yaml config -q` OK; `docker compose ... run --rm routed-harness` 58 pass / 0 fail; real Pi 1.8.0 in the hardened container (details `evidence/observed-repro-2026-12-08.txt`).
+
+| Area | Result |
+|---|---|
+| Repo completeness | PASS — all required docs present; `HELDOUT.md`/`RESULTS.md` correctly PENDING |
+| Three scenarios | PASS internally, formal admission NOT RUN (`FAILURES.md` matrix) |
+| Public/sealed separation | PASS after fixing 3 leaks; `scripts/public-view.mjs` |
+| Predictions | Frozen table kept; Addendum A (evidence) and B (5 new forecasts, distinct probabilities) |
+| Pi integration | PARTIAL — loads and records in real Pi; plugin load, ordinary decision, auth failure, missing usage, JSONL, receipt observed. Sensitive step-up, pin, routing-off, `/route` output, live switch: NOT RUN live (no credits), mocked only |
+| Architecture/policy | PASS on code review; one gap: bash edits (KNOWN_GAPS #13) |
+| Providers/pricing | PASS from Pi 1.8.0 catalog (SOURCE-READ); not re-checked against provider pages |
+| Docker security | PASS: non-root 10001, read-only rootfs observed, caps dropped + no-new-privileges + no host mounts except `traces/`, `runs/`; `.env` excluded from image and not tracked |
+| Git hygiene | `.env` ignored and never in history (`git log --all -- .env` empty) |
+
+Remaining before submission: run Sim Hours `Import & check`; fund keys and perform the live checks; decide whether to close KNOWN_GAPS #13; obtain held-out IDs. Do not commit/push until the owner approves.

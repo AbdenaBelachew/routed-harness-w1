@@ -43,18 +43,13 @@ Non-root (uid 10001), read-only rootfs, all capabilities dropped, no-new-privile
 
 ## Tests
 
-`npm test` (unit + mocked-Pi integration) and `npm run check`. `npm run docker:test` runs them in the container. Mocked-Pi tests are **not** a live Pi run.
+`npm test` (58 tests; the host runner prints 59 because it also loads `test/helpers.js`) and `npm run check`. Offline repros: `node scripts/repro-thinking-drop.mjs`; `node scripts/public-view.mjs` (public/sealed leak check for `interim/world/`). `npm run docker:test` runs them in the container. Mocked-Pi tests are **not** a live Pi run.
 
 ## Troubleshooting
+- Real Pi in the container, no keys: Pi prints "No models available"; pass exactly one key with `-e`. Under Git Bash on Windows prefix `docker run` with `MSYS_NO_PATHCONV=1`.
+- Evidence of what was actually run: `evidence/observed-repro-2026-12-08.txt`; scenarios and admission self-audit: `FAILURES.md`.
 - "no credits"/401 from a provider: trace shows `stopReason: error`; the call is excluded from receipt totals.
 - Model issues at startup: run `/route status`; the extension compares your policy models with Pi's registry and catalog prices.
-
-## Tests (details)
-
-```bash
-npm test
-npm run check
-```
 
 ## Evidence discipline
 

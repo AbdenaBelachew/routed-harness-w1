@@ -34,3 +34,29 @@
 - **What would shift confidence:**
   - *Increase (>0.60):* `policy/policy.json` copies `cacheWrite: 0` from Pi's OpenAI catalog before `src/switch-cost.js` is patched, or SWE-rebench tasks include long (>5 min) test-suite build pauses.
   - *Decrease (<0.15):* Per-model `cacheWarmMs` and `cacheWrite > 0` fallback are fixed in Phase 2 before any tuning or held-out runs begin, and all Harbor test executions finish in under 5 minutes.
+
+---
+
+## Addendum A (2026-12-08) — evidence update; the table above is NOT rewritten
+
+The probabilities above (`RH-01` 0.75, `RH-02` 0.45, `RH-03` 0.35) stay frozen and are scored as written. What changed since they were written, with only things we ran:
+
+| ID | Observed since | Effect on how it is scored |
+|---|---|---|
+| `RH-01` | On starter `1bbbb5e`, `applyPolicy()` returned `stay / already_on_candidate / sensitive:false` for a prompt without `payments/` (`evidence/observed-repro-2026-12-08.txt`). Fixed in v0.2.0 (tool-observed paths + `tool_call` block). | Failure *did occur in development* → outcome 1 for "development" run set. Note this is a code-level reproduction, not a held-out run. |
+| `RH-02` | `transformMessages()` keeps 1 thinking block for the same model, 0 for a different model (`scripts/repro-thinking-drop.mjs`). No live switch has run. | The Pi behaviour is confirmed; the *user-visible* failure is unobserved. Score as 0 until a live run shows it (state the definition used when scoring). |
+| `RH-03` | On `1bbbb5e`, `cacheWrite: 0` produced a `$0` switch estimate vs a `>0` cold stay. Fixed in v0.2.0. Anthropic 1-hour retention is still not modelled. | `$0` estimate occurred in development → outcome 1. The TTL-mismatch half is unobserved. |
+
+Honest note: the original 0.75/0.45/0.35 were sensible for the v0.1.0 code. The fixes landed *before* any held-out run, so for the held-out set specifically `RH-01` and `RH-03` are now much less likely; we do not retroactively change the frozen numbers.
+
+## Addendum B — new forecasts, written before the runs they refer to
+
+Same Brier rule; scored separately from the table above. Each is checkable from a trace, receipt or provider response.
+
+| ID | Statement (resolves true/false) | P | Evidence behind it | Main uncertainty |
+|---|---|---:|---|---|
+| `P-04` | In the first live run that switches Opus→Sonnet or →gpt-5-mini after a turn containing a `thinking` block, the next outgoing request contains no prior-model `thinking` block | **0.90** | Reproduced `transformMessages()` behaviour; read the call sites in the provider adapters | Haven't captured a real outgoing payload; redacted/signed-block handling could differ by provider |
+| `P-05` | With Pi's default (short, 300 s) Anthropic retention, a turn sent ≥ 420 s after the previous one reports `cacheRead = 0` on the first request | **0.80** | Catalog `promptCache.short = 300 s`; policy uses `warmMs 300000` | Providers may keep entries slightly longer than the TTL; TTL refreshes on each hit |
+| `P-06` | At least one held-out run mutates a sensitive-path file through `bash` (e.g. `sed -i`, `>`), which the `tool_call` hook does not inspect | **0.20** | `src/index.js` `tool_call` returns early unless tool is `edit`/`write` (read from code); bash paths are only recorded for the *next* turn's step-up | Depends on whether held-out repos have `payments/`, `auth/`, `security/` dirs (unknown; HELDOUT.md pending) |
+| `P-07` | In a live run `pi.setModel()` called in `turn_start` affects the request of that same turn (not the next one) | **0.70** | Source reading only (`agent-session.js` sets `agent.state.model` immediately) | Not run; Pi's loop may have captured the model earlier |
+| `P-08` | At least one live call in our runs ends with a provider error (auth, billing or rate limit) | **0.95** | Already happened twice in smoke runs plus the invalid-key run | Near-certain; included as a calibration anchor |

@@ -21,3 +21,11 @@
 10. Sim Hours Import & check has not been run (interim/ADMISSION.md = PENDING).
 11. Context-window difference between models is not checked before a switch (all three configured windows ≥ 400k).
 12. Latency target is advisory only.
+
+## Added by the 2026-12-08 audit
+13. **`tool_call` guard covers only `edit`/`write`.** A `bash` command that mutates a sensitive path (`sed -i`, `>`, `mv`) is not blocked on the first call; the path is recorded for the *next* `turn_start`, which then steps up. Not fixed: a heuristic would also block harmless read-only commands. Predicted in `PREDICTIONS.md` P-06.
+14. **Live checks NOT RUN** for: sensitive step-up, manual pin, routing-off, `/route` output, switch, cache and cost figures (all need a funded provider key; `pi -p "/route status"` with no key prints only Pi's "No models available"). They are covered only by mocked-Pi tests.
+15. `npm test` on the host reports 59 because it also loads `test/helpers.js`; the Docker run (`node --test test/`) reports 58. There are 58 real tests.
+16. Scenario incidents in `interim/world/` are reconstructions; only the mechanisms listed in `FAILURES.md` were reproduced. Sim Hours `Import & check` still NOT RUN.
+17. Item 1 above also applies to older `evidence/pi-smoke-*` receipts: they show usage `0` for a failed call, written by an earlier receipt version; current code writes `null` (observed 2026-12-08).
+18. `.env` on this machine holds real keys (ignored by git, excluded by `.dockerignore`, never passed to the container by us). It must stay out of any commit; `NVIDIA_API_KEY` is read by nothing in this repo.

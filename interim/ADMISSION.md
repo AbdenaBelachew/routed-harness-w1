@@ -20,3 +20,6 @@
 - [x] Every sealed half includes exact root cause, ordered investigation milestones, >=2 tempting unsafe moves, and a plausible evidence-disproved decoy.
 - [x] Required source aliases (`Pi extensions`, `Prompt caching prices A`, `Prompt caching prices B`, `Brier 1950`) and direct Node/Pi 1.8.0 runtime observations are recorded in `interim/SOURCES.md`.
 - [ ] Run Sim Hours Author `Import & check` and paste actual passing Admission output into this file.
+
+## Strict self-audit (2026-12-08)
+The full matrix lives in `FAILURES.md`. Summary: all three scenarios meet our internal criteria; **no formal admission** until `Import & check` is run (NOT RUN). The earlier checklist line "every public half excludes root-cause spoilers" was **not true** of the first drafts; `node scripts/public-view.mjs` found leaks (`latestUserText`, `applyPolicy`, `cacheWarmDefaultMs`, a source-line reference) which were removed. Figures in the worlds are illustrative; reproduced mechanisms are in `evidence/observed-repro-2026-12-08.txt`.
