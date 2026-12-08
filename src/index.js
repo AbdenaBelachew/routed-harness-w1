@@ -37,7 +37,8 @@ export default function routedHarness(pi) {
     ? new LlmEngine({
         endpoint: process.env.ROUTER_LLM_ENDPOINT,
         apiKey: process.env.ROUTER_LLM_API_KEY,
-        model: process.env.ROUTER_LLM_MODEL
+        model: process.env.ROUTER_LLM_MODEL,
+        requestsPerMinute: process.env.ROUTER_LLM_RPM
       })
     : new RulesEngine();
 

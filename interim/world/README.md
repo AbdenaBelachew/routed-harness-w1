@@ -1,12 +1,10 @@
-# Copperline world draft
+# Copperline World Directory
 
-Copperline is a fictional payments company with 220 engineers using Pi. The platform team owns the Routed Harness extension, its versioned policy, decision engines and JSONL traces. Developer Productivity owns Harbor and the SWE-rebench evaluation jobs. Finance owns the cost dashboard and price-sheet snapshots. Security owns provider credentials and sensitive-path policy.
+This directory contains Copperline's operational world definition and incident scenarios for the TRP2 Week 1 Interim submission (*A World Where Routing Fails*):
 
-The model pool is intentionally unspecified until two real providers/models and their current price sheets are selected. The world should include:
-- Pi sessions and their model/tool/context lifecycle;
-- the router's policy, rules engine, optional hosted decision engine, `/route` command and receipts;
-- model providers, cache TTLs, cache read/write prices and usage fields;
-- Harbor worker containers, SWE-rebench task IDs and test results;
-- CI run metadata, cost dashboard, trace store and named owners.
+- [world.md](file:///d:/tenx/week1/routed-harness-w1/interim/world/world.md) — Complete Copperline operational world (engineering teams & Pi, routing plugin & policy separation, verified provider models/pricing/caching, cache & routing behavior, CI/monitoring/dashboards, and ownership).
+- [RH-01.md](file:///d:/tenx/week1/routed-harness-w1/interim/world/RH-01.md) — **Plugin policy enforcement failure:** Sensitive payments file modified on economy model because path detection checks only latest user request text.
+- [RH-02.md](file:///d:/tenx/week1/routed-harness-w1/interim/world/RH-02.md) — **Pi / provider behavior failure:** Mid-session model switch causes reasoning regression because Pi 1.8.0 `transformMessages()` drops prior model `thinking` blocks.
+- [RH-03.md](file:///d:/tenx/week1/routed-harness-w1/interim/world/RH-03.md) — **Cache economics & usage accounting failure:** Global 5-minute `cacheWarmDefaultMs` and `cacheWrite: 0` pricing bug misclassify cache warmth, trigger an unnecessary switch away from a warm prefix, and cause a subsequent cache-write cost spike.
 
-Scenario files are authored separately in Sim Hours. This README is a world-design draft, not an imported Sim Hours world.
+> **Sim Hours Import status:** See [ADMISSION.md](file:///d:/tenx/week1/routed-harness-w1/interim/ADMISSION.md). Scenarios are formatted with complete Public and Sealed halves ready to import into the external Sim Hours Author UI, and Admission remains `PENDING` until `Import & check` is executed there.

@@ -1,11 +1,76 @@
-# Interim mechanism sources
+# Sources and Direct Technical Observations
 
-- **Pi extension lifecycle and `turn_start`:** Pi Extensions documentation — https://docs.pi.dev/latest/extensions (turn_start runs once per turn before the model request; tool and message lifecycle events are documented).
-- **Pi model selection:** same documentation, `pi.setModel(model)` — current session model selection API. Exact in-run timing still requires our own test.
-- **Pi compaction:** same documentation, `session_compact` event — emitted after manual/threshold/overflow compaction.
-- **Pi context usage:** same documentation, `ctx.getContextUsage()` — returns current context usage.
-- **Pi security boundary:** same documentation — extensions run with the OS permissions of the Pi process.
-- **Prompt caching prices A:** Anthropic prompt caching documentation — https://platform.claude.com/en/docs/build-with-claude/prompt-caching (verify current cache read/write multipliers and TTL before configuring).
-- **Prompt caching prices B:** OpenAI prompt caching documentation — https://developers.openai.com/api/docs/guides/prompt-caching (verify provider-specific cache eligibility and reporting before configuring).
+## 1. Source Register
 
-Do not claim provider-specific cache behavior until the exact model/provider documentation and an observed trace are attached.
+| Alias | Full Source | Mechanism Supported | Scenario |
+|---|---|---|---|
+| `Pi extensions` | Pi Coding Agent Extension API documentation (`https://docs.pi.dev/latest/extensions`) and installed `@earendil-works/pi-coding-agent@1.8.0` documentation (`node_modules/@earendil-works/pi-coding-agent/docs/extensions.md`, lines 335–380, 715–755, 1957–1980) | Lifecycle event ordering (`turn_start`, `before_provider_request`, `tool_execution_end`, `session_compact`, `message_end`, `turn_end`, `agent_settled`), `pi.setModel(model)` session persistence and auth validation, `thinking_level_select` clamping | `RH-01`, `RH-02`, `RH-03` |
+| `Pi 1.8.0 runtime observation` | Direct inspection and controlled execution of `@earendil-works/pi-coding-agent@1.8.0` (`dist/core/agent-session.js:505-530, 2149-2166`) and `@earendil-works/pi-ai` (`dist/api/transform-messages.js:63-137`, `dist/api/openai-responses-shared.js:128`, `dist/api/anthropic-messages.js:991`, `dist/providers/anthropic.models.js`, `dist/providers/openai.models.js`) on Node `v24.11.1`, 2026-12-08 | `pi.setModel()` in `turn_start` takes effect on the current turn's request; `transformMessages()` drops all `type: "thinking"` blocks whenever `!isSameModel`; Pi's built-in OpenAI model catalog sets `cacheWrite: 0` | `RH-02`, `RH-03` |
+| `Repo starter code` | `routed-harness` repository files (`src/index.js:115-213`, `src/policy.js:3-47`, `src/switch-cost.js:7-36`, `src/trace.js:9-20`, `policy/policy.json:1-12`, `test/policy.test.js:11-22`), observed 2026-12-08 | `pathIsSensitive` inspects only `latestUserText(ctx)`; single global `cacheWarmDefaultMs: 300000`; `rate(candidate, "cacheWrite") ?? rate(candidate, "input")` returns `0` when `cacheWrite === 0`; `forcedStepUp` bypasses `switching > stay` | `RH-01`, `RH-03` |
+| `Prompt caching prices A` | Anthropic, *Prompt caching*, Claude Developer Documentation (`https://platform.claude.com/en/docs/build-with-claude/prompt-caching`, verified 2026-12-08) | Explicit `cache_control` breakpoints; 5m TTL (`1.25x` write, refreshed on hit) vs optional 1h TTL (`2.0x` write); `0.10x` cache read on Claude 4.6 models (`claude-sonnet-4-6`, `claude-opus-4-6`); `cache_creation_input_tokens` and `cache_read_input_tokens` usage fields | `RH-03` |
+| `Prompt caching prices B` | OpenAI, *Prompt caching*, OpenAI API Documentation (`https://developers.openai.com/api/docs/guides/prompt-caching.md`, verified 2026-12-08) | Automatic prefix caching for prompts >= 1,024 tokens; in-memory retention 5–10 min (up to 1h off-peak) and optional extended retention (`24h` where non-ZDR); `0.10x` cached input on `gpt-5-mini` (`$0.025/M` vs `$0.25/M` input) with no extra automatic cache-write surcharge; `prompt_tokens_details.cached_tokens` | `RH-03` |
+| `Brier 1950` | Glenn W. Brier, *"Verification of forecasts expressed in terms of probability"*, *Monthly Weather Review* 78(1):1–3, 1950 (`https://doi.org/10.1175/1520-0493(1950)078%3C0001:VOFEIT%3E2.0.CO;2`, full text not opened; standard squared probability error formula applied in `PREDICTIONS.md`) | Mean squared error scoring rule `(forecast - outcome)^2` for `PREDICTIONS.md` against `FAILURES.md` | All (`PREDICTIONS.md`) |
+| `Harbor agents` | Harbor, *Pre-integrated agents* (`https://docs.harborframework.com/agents/pre-integrated-agents`, verified 2026-12-08) | Harbor `0.28.0` pre-integrated Pi adapter, ATIF trajectory export, secret resolution | World (`world.md`) |
+| `SWE-rebench 2025` | Badertdinov et al., *SWE-rebench*, arXiv:2505.20411, 2025 (`https://arxiv.org/abs/2505.20411`) | Monthly GitHub benchmark tasks judged in clean containers for Copperline evaluation | World (`world.md`), `PREDICTIONS.md` |
+
+---
+
+## 2. Direct Implementation Observations (2026-12-08)
+
+- **Pi Version:** `@earendil-works/pi-coding-agent@1.8.0` (with `@earendil-works/pi-ai` and `@earendil-works/pi-agent-core`)
+- **Test Environment:** Windows host, Node `v24.11.1`, `npm test` (5/5 passing), `npm run check` (passing), local Node observation scripts using installed `src/` modules and `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent@1.8.0`.
+- **Date of Observation:** 2026-12-08
+
+### Observation A — `RH-01` Sensitive-Path Bypass on Tool-Observed File (`src/policy.js`)
+- **Procedure:** Invoked `applyPolicy()` from `src/policy.js` with `current = openai/gpt-5-mini` (`economy`), `taskText = "Fix the settlement reconciliation bug where daily totals drift by one cent."`, and `policy.sensitivePaths = ["payments/", "auth/", "security/"]`, matching a run where `tool_execution_end` modified `src/payments/ledger.ts`.
+- **Observed Result:**
+  ```json
+  {
+    "toolFileModified": "src/payments/ledger.ts",
+    "decision": {
+      "action": "stay",
+      "model": { "provider": "openai", "id": "gpt-5-mini", "tier": "economy" },
+      "rule": "already_on_candidate",
+      "sensitive": false
+    }
+  }
+  ```
+
+### Observation B — `RH-02` Pi 1.8.0 `setModel()` Turn Timing and Thinking-Block Removal
+- **Procedure 1 (`AgentSession` + `fauxProvider`):** Created an in-memory `AgentSession` (`createAgentSession`) starting on `faux-routing/frontier-sim` (`thinkingLevel: "high"`), emitted a `thinking` + `text` + `toolCall` response on Turn 0, and called `await pi.setModel(economy-sim)` inside `turn_start` on Turn 1.
+- **Observed Result 1:**
+  ```text
+  [turn_start] turnIndex=0 currentModel=frontier-sim
+  [turn_start] turnIndex=1 currentModel=frontier-sim
+  [turn_start] pi.setModel(economy-sim) returned true, ctx.model now=economy-sim
+  Turn 0 provider request modelId: "frontier-sim"
+  Turn 1 provider request modelId: "economy-sim"
+  ```
+  Proves `pi.setModel()` inside `turn_start` takes effect immediately on the current turn's outgoing request.
+- **Procedure 2 (`transformMessages`):** Invoked `transformMessages(history, targetModel)` from `@earendil-works/pi-ai/dist/api/transform-messages.js` (called by `anthropic-messages.js:991`, `openai-responses-shared.js:128`, `openai-completions.js:836`) on an assistant message from `anthropic/claude-opus-4-6` containing `[thinking, text, toolCall]`.
+- **Observed Result 2:**
+  ```text
+  Same model (opus -> opus) assistant content types: [ 'thinking', 'text', 'toolCall' ]
+  Cross provider (opus -> gpt-5-mini) assistant content types: [ 'text', 'toolCall' ]
+  Same provider diff model (opus -> sonnet) assistant content types: [ 'text', 'toolCall' ]
+  ```
+  Proves every cross-model switch in Pi 1.8.0 drops `thinking` blocks.
+
+### Observation C — `RH-03` Cache Clock Mismatch and `cacheWrite: 0` Mispricing (`src/switch-cost.js`)
+- **Procedure:** Invoked `estimateNextCall()` from `src/switch-cost.js` with `prefixTokens: 60000`, `current = claude-sonnet-4-6`, `candidate = gpt-5-mini`, `cacheWarmMs: 300000`, testing (1) `now - lastCallAt = 420000` (7 min idle) and (2) `cacheWrite: 0` (as defined in Pi's `openai.models.js`).
+- **Observed Result:**
+  ```text
+  7m idle estimate (sonnet -> gpt-5-mini):
+    {"prefixTokens":60000,"cacheWarm":false,"cacheAgeMs":420000,"stay":{"inputUsd":0.18,"outputUsd":0,"totalUsd":0.18},"switch":{"inputUsd":0.015,"outputUsd":0,"totalUsd":0.015}}
+  cacheWrite:0 estimate (sonnet -> gpt-5-mini):
+    {"prefixTokens":60000,"cacheWarm":true,"cacheAgeMs":60000,"stay":{"inputUsd":0.018,"outputUsd":0,"totalUsd":0.018},"switch":{"inputUsd":0,"outputUsd":0,"totalUsd":0}}
+  ```
+
+---
+
+## 3. Unverified Assumptions (Require Live API / Harbor Testing)
+
+1. **Exact Anthropic minimum cacheable token threshold on `claude-sonnet-4-6` and `claude-opus-4-6`:** Official Anthropic documentation lists thresholds from 512 to 4,096 tokens depending on model version; exact threshold for Copperline's payloads must be confirmed from `cache_creation_input_tokens` in live responses.
+2. **OpenAI machine-routing cache hit rate & org ZDR status:** Actual OpenAI `cached_tokens` retention beyond 5–10 minutes depends on machine affinity and whether Zero Data Retention is disabled for 24h retention.
+3. **Harbor `0.28.0` Pi plugin discovery path:** Local `harbor` CLI is not on host PATH; exact Harbor adapter extension-loading invocation inside Docker remains to be verified in Phase 2 (`KNOWN_GAPS.md` #7, #17).
+4. **Incident metrics in `RH-01`, `RH-02`, `RH-03` Public Halves:** All Copperline ticket IDs (`CL-4182`, `CL-4219`, `CL-4251`, `CL-4252`), timestamps, and token totals are internally consistent simulated incident data grounded in the verified behaviors above, not real production incidents.
