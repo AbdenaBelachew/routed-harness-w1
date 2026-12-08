@@ -6,7 +6,7 @@ No performance, savings or pass-rate claims are made. A claim appears below only
 |---|---|---|---|
 | C1 | Unit + mocked-Pi tests pass: 58 tests (59 with `npm test` on host, which also loads `test/helpers.js`) | `npm test` 2026-12-08, same 58 in Docker | VERIFIED |
 | C2 | `npm audit`: 0 vulnerabilities | `npm audit` 2026-12-08 | VERIFIED (point in time) |
-| C3 | Pi 1.8.0 loads the extension inside the hardened container and writes a trace and receipt | `evidence/observed-repro-2026-12-08.txt` | VERIFIED |
+| C3 | Pi 1.8.0 loads the extension inside the hardened container, makes a routing decision and writes a trace and receipt. **No model call completed** (401 for a fake key; earlier runs: no credits) | `evidence/observed-repro-2026-12-08.txt` | VERIFIED for load/decision/trace/receipt; completed task execution NOT VERIFIED |
 | C4 | Container: uid 10001, read-only rootfs (write to `/opt` fails) | same file | VERIFIED; cap-drop / no-new-privileges set by flags/compose, not independently probed |
 | C5 | Invalid-key call: provider 401, plugin does not crash, receipt shows `failedCalls: 1`, usage `null` | same file | VERIFIED (fake key; one provider) |
 | C6 | Sensitive-path floor (tool-observed, segment-matched), fail-closed block, pin/off semantics, step-up needs 2 signals, step-down limited to one tier | `test/policy.test.js`, `test/extension.test.js` | MOCKED |
