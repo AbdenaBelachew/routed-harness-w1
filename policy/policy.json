@@ -1,0 +1,12 @@
+{
+  "version": "0.1.0",
+  "engine": "rules",
+  "taskCostCeilingUsd": 2.0,
+  "latencyTargetMs": 45000,
+  "cacheWarmDefaultMs": 300000,
+  "stepUpSignalsRequired": 2,
+  "cleanTurnsBeforeStepDown": 3,
+  "sensitivePaths": ["payments/", "auth/", "security/"],
+  "sensitiveMinimumTier": "frontier",
+  "models": []
+}

@@ -1,0 +1,14 @@
+services:
+  routed-harness:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace
+    environment:
+      ROUTER_ENGINE: ${ROUTER_ENGINE:-rules}
+    # Add only the specific provider key needed for a test at runtime.
+    # Do not mount ~/.config, ~/.pi, ~/.ssh, or the host home directory.
+    stdin_open: true
+    tty: true
