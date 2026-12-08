@@ -5,7 +5,9 @@ import { validateSuggestion } from "./interface.js";
  * Treat the response as untrusted advice. Never pass task text as policy.
  */
 export class LlmEngine {
-  constructor({ endpoint, apiKey, model, requestsPerMinute = 30, maxRetries = 3 }) {
+  name = "llm";
+  constructor({ endpoint, apiKey, model, requestsPerMinute = 30, maxRetries = 2, timeoutMs = 15000 }) {
+    this.timeoutMs = timeoutMs;
     this.endpoint = endpoint;
     this.apiKey = apiKey;
     this.model = model;
@@ -33,7 +35,7 @@ export class LlmEngine {
           ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {})
         },
         body,
-        signal: input.signal
+        signal: input.signal ? AbortSignal.any([input.signal, AbortSignal.timeout(this.timeoutMs)]) : AbortSignal.timeout(this.timeoutMs)
       });
       const retryable = response.status === 429 || response.status >= 500;
       if (!retryable || attempt >= this.maxRetries) return response;

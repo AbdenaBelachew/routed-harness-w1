@@ -1,12 +1,38 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "engine": "rules",
   "taskCostCeilingUsd": 2.0,
   "latencyTargetMs": 45000,
+  "latencyEnforcement": "advisory: logged in traces; no per-model latency data, so it never forces a switch",
   "cacheWarmDefaultMs": 300000,
+  "expectedOutputTokens": 800,
   "stepUpSignalsRequired": 2,
   "cleanTurnsBeforeStepDown": 3,
+  "contextUtilizationStepUp": 0.8,
   "sensitivePaths": ["payments/", "auth/", "security/"],
   "sensitiveMinimumTier": "frontier",
-  "models": []
+  "pinnedDefaultModel": "anthropic/claude-opus-4-6",
+  "models": [
+    {
+      "tier": "economy", "provider": "openai", "id": "gpt-5-mini", "allowed": true,
+      "pricesUsdPerMillion": { "input": 0.25, "output": 2, "cacheRead": 0.025, "cacheWrite": 0 },
+      "cache": { "supported": true, "writeSurcharge": false, "warmMs": null },
+      "contextWindow": 400000,
+      "source": "Pi 1.8.0 catalog openai.models.js; cacheWrite 0 = no write premium (cold miss costs the input rate). Cache lifetime not in catalog: unknown, policy default used."
+    },
+    {
+      "tier": "standard", "provider": "anthropic", "id": "claude-sonnet-4-6", "allowed": true,
+      "pricesUsdPerMillion": { "input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75 },
+      "cache": { "supported": true, "writeSurcharge": true, "warmMs": 300000 },
+      "contextWindow": 1000000,
+      "source": "Pi 1.8.0 catalog anthropic.models.js; promptCache.short=300s, long=3600s (default retention short)"
+    },
+    {
+      "tier": "frontier", "provider": "anthropic", "id": "claude-opus-4-6", "allowed": true,
+      "pricesUsdPerMillion": { "input": 5, "output": 25, "cacheRead": 0.5, "cacheWrite": 6.25 },
+      "cache": { "supported": true, "writeSurcharge": true, "warmMs": 300000 },
+      "contextWindow": 1000000,
+      "source": "Pi 1.8.0 catalog anthropic.models.js; promptCache.short=300s, long=3600s"
+    }
+  ]
 }

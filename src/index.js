@@ -1,265 +1,198 @@
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { RulesEngine } from "./engines/rules.js";
 import { LlmEngine } from "./engines/llm.js";
-import { applyPolicy } from "./policy.js";
-import { estimateNextCall, tierRank } from "./switch-cost.js";
-import { appendJsonl, extractUsage } from "./trace.js";
+import { FallbackEngine } from "./engines/fallback.js";
+import { routeDecision, modelKey, findConfig } from "./router.js";
+import { tierRank } from "./switch-cost.js";
+import { pathIsSensitive, textMentionsSensitivePath } from "./paths.js";
+import { appendJsonl, extractUsage, redact } from "./trace.js";
+import { buildReceipt } from "./receipt.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
-const policyPath = path.join(repoRoot, "policy", "policy.json");
+const PATH_ARGS = ["path", "file_path", "filePath"];
+const TRACE_LABEL = process.env.ROUTER_TRACE_LABEL || "best";
 
-function readPolicy() {
-  return JSON.parse(fs.readFileSync(policyPath, "utf8"));
+export function loadPolicy(file = path.join(repoRoot, "policy", "policy.json")) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
 }
-function modelKey(m) { return m ? `${m.provider}/${m.id}` : "none"; }
-function tierFor(model, models) {
-  return models.find((m) => m.provider === model?.provider && m.id === model?.id)?.tier ?? "standard";
+export function buildEngine(env = process.env) {
+  const rules = new RulesEngine();
+  if (env.ROUTER_ENGINE !== "llm") return rules;
+  return new FallbackEngine(new LlmEngine({
+    endpoint: env.ROUTER_LLM_ENDPOINT, apiKey: env.ROUTER_LLM_API_KEY, model: env.ROUTER_LLM_MODEL,
+    requestsPerMinute: env.ROUTER_LLM_RPM
+  }), rules);
 }
+
 function latestUserText(ctx) {
-  const entries = ctx.sessionManager.getEntries?.() ?? [];
+  const entries = ctx.sessionManager?.getEntries?.() ?? [];
   for (let i = entries.length - 1; i >= 0; i--) {
-    const e = entries[i];
-    const msg = e.message ?? e;
+    const msg = entries[i].message ?? entries[i];
     if (msg?.role === "user") {
-      const content = msg.content;
-      return Array.isArray(content) ? content.filter((p) => p.type === "text").map((p) => p.text).join("\\n") : String(content ?? "");
+      const c = msg.content;
+      return Array.isArray(c) ? c.filter((p) => p.type === "text").map((p) => p.text).join("\n") : String(c ?? "");
     }
   }
   return "";
 }
+function pathsFromArgs(args) {
+  const out = [];
+  for (const k of PATH_ARGS) if (typeof args?.[k] === "string") out.push(args[k]);
+  if (typeof args?.command === "string") out.push(...args.command.split(/[\s"'`=:,;()<>|]+/).filter((t) => t.includes("/") || t.includes("\\")));
+  return out;
+}
 
-export default function routedHarness(pi) {
-  const policy = readPolicy();
-  const engine = process.env.ROUTER_ENGINE === "llm"
-    ? new LlmEngine({
-        endpoint: process.env.ROUTER_LLM_ENDPOINT,
-        apiKey: process.env.ROUTER_LLM_API_KEY,
-        model: process.env.ROUTER_LLM_MODEL,
-        requestsPerMinute: process.env.ROUTER_LLM_RPM
-      })
-    : new RulesEngine();
+export default function routedHarness(pi, opts = {}) {
+  const policy = opts.policy ?? loadPolicy();
+  const engine = opts.engine ?? buildEngine();
+  const outDir = opts.outDir ?? process.env.ROUTER_TRACE_OUT ?? repoRoot;
+  const day = () => new Date().toISOString().slice(0, 10);
+  const traceFile = () => path.join(outDir, "traces", `${day()}-${TRACE_LABEL}.jsonl`);
+  const receiptFile = () => path.join(outDir, "runs", `${day()}-${TRACE_LABEL}-receipt.json`);
 
   const state = {
-    enabled: true,
-    pinned: null,
-    lastCallAt: null,
-    lastDecision: null,
-    pendingDecision: null,
-    recentToolFailure: false,
-    repeatedFiles: new Map(),
-    noProgressTurns: 0,
-    cleanTurns: 0,
-    taskSpendUsd: 0,
-    taskStartedAt: Date.now(),
-    calls: 0,
-    switches: 0,
-    usageTotals: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reportedCost: 0 }
+    sessionId: null, enabled: true, pinned: null, lastCallAt: null, compacted: false,
+    lastDecision: null, pending: null, history: [], observedPaths: new Set(),
+    recentToolFailure: false, editCounts: new Map(), noProgressTurns: 0, cleanTurns: 0,
+    taskSpendUsd: 0, startedAt: Date.now(), calls: [], switches: 0, tracing: true
   };
 
-  const traceFile = () => path.join(repoRoot, "traces", `${new Date().toISOString().slice(0,10)}-best.jsonl`);
-  const receiptFile = () => path.join(repoRoot, "runs", `${new Date().toISOString().slice(0,10)}-receipt.json`);
-
-  pi.on("session_start", async (_event, ctx) => {
-    ctx.ui.notify("Routed Harness loaded (policy v" + policy.version + ")", "info");
-  });
-
-  pi.registerCommand("route", {
-    description: "Show or control Routed Harness model routing",
-    handler: async (args, ctx) => {
-      const parts = String(args ?? "").trim().split(/\\s+/).filter(Boolean);
-      const action = parts[0] ?? "status";
-      if (action === "off") {
-        state.enabled = false;
-        state.pinned = modelKey(ctx.model);
-        ctx.ui.notify(`Routing disabled; pinned to ${state.pinned}`, "warning");
-        return;
-      }
-      if (action === "on") {
-        state.enabled = true;
-        state.pinned = null;
-        ctx.ui.notify("Automatic routing enabled", "success");
-        return;
-      }
-      if (action === "pin") {
-        const key = parts[1];
-        const model = policy.models.find((m) => `${m.provider}/${m.id}` === key);
-        if (!model) {
-          ctx.ui.notify(`Model ${key ?? ""} is not in policy allow-list`, "error");
-          return;
-        }
-        const runtimeModel = ctx.modelRegistry.find(model.provider, model.id);
-        if (!runtimeModel) {
-          ctx.ui.notify(`Pi cannot find ${key} in its model registry`, "error");
-          return;
-        }
-        const ok = await pi.setModel(runtimeModel);
-        if (!ok) {
-          ctx.ui.notify(`Pi authentication is not configured for ${key}`, "error");
-          return;
-        }
-        state.enabled = false;
-        state.pinned = key;
-        ctx.ui.notify(`Routing disabled; pinned to ${key}`, "success");
-        return;
-      }
-      const d = state.lastDecision;
-      ctx.ui.notify(
-        `Routing: ${state.enabled ? "ON" : "OFF"} | model: ${modelKey(ctx.model)} | engine: ${policy.engine} | last: ${d ? `${d.action} (${d.rule})` : "no decision yet"} | switches: ${state.switches}`,
-        "info"
-      );
+  const safe = (name, fn) => async (...a) => {
+    try { return await fn(...a); } catch (err) {
+      // Never crash Pi: record and carry on without switching.
+      try { appendJsonl(traceFile(), redact({ timestamp: new Date().toISOString(), event: "router_error", hook: name, error: String(err?.message ?? err).slice(0, 300) })); } catch { /* ignore */ }
     }
-  });
+  };
 
-  pi.on("tool_execution_end", (event) => {
-    if (event.isError) {
-      state.recentToolFailure = true;
-      state.cleanTurns = 0;
+  const flush = (rec) => { if (rec) { state.history.push(rec); state.history = state.history.slice(-50); try { appendJsonl(traceFile(), redact({ sessionId: state.sessionId, ...rec })); } catch { /* ignore */ } } };
+
+  pi.on("session_start", safe("session_start", async (_e, ctx) => {
+    state.sessionId = ctx.sessionManager?.getSessionId?.() ?? randomUUID();
+    const issues = [];
+    for (const m of policy.models.filter((x) => x.allowed)) {
+      const rt = ctx.modelRegistry?.find?.(m.provider, m.id);
+      if (!rt) { issues.push(`${modelKey(m)} missing from Pi registry`); continue; }
+      if (rt.cost && ["input", "output", "cacheRead", "cacheWrite"].some((k) => rt.cost[k] !== m.pricesUsdPerMillion[k])) issues.push(`${modelKey(m)} price differs from Pi catalog`);
+      if (rt.input && !rt.input.includes("text")) issues.push(`${modelKey(m)} lacks text input`);
     }
-    const input = event.args ?? {};
-    const file = input.path ?? input.file_path ?? input.filePath;
-    if (file && ["edit", "write"].includes(event.toolName)) {
-      const n = (state.repeatedFiles.get(file) ?? 0) + 1;
-      state.repeatedFiles.set(file, n);
-    }
-  });
+    flush({ timestamp: new Date().toISOString(), event: "router_loaded", policyVersion: policy.version, engine: engine.name, modelConfigIssues: issues });
+    ctx.ui?.notify?.(`Routed Harness loaded (policy v${policy.version})${issues.length ? ` — ${issues.length} model issue(s): see /route status` : ""}`, issues.length ? "warning" : "info");
+    state.modelIssues = issues;
+  }));
 
-  pi.on("session_compact", () => {
-    // Compaction changes the prefix. Treat the provider cache as cold.
-    state.lastCallAt = null;
-  });
+  pi.on("tool_execution_start", safe("tool_execution_start", (event) => {
+    for (const p of pathsFromArgs(event.args)) if (pathIsSensitive(p, policy.sensitivePaths) || /[\\/]/.test(p)) state.observedPaths.add(p);
+  }));
 
-  pi.on("turn_start", async (_event, ctx) => {
-    if (!state.enabled || state.pinned) return;
-    const models = policy.models ?? [];
-    if (!ctx.model || models.length < 2) return;
+  // Fail-closed enforcement point: a mutating tool call on a sensitive path is blocked while the active model is under the floor.
+  pi.on("tool_call", safe("tool_call", (event, ctx) => {
+    if (!["edit", "write"].includes(event.toolName)) return;
+    const hit = pathsFromArgs(event.input).some((p) => pathIsSensitive(p, policy.sensitivePaths));
+    if (!hit) return;
+    const cur = findConfig(policy, ctx.model);
+    if (tierRank(cur?.tier ?? "standard") >= tierRank(policy.sensitiveMinimumTier)) return;
+    flush({ timestamp: new Date().toISOString(), event: "tool_blocked", policyRule: "sensitive_path_floor", from: modelKey(ctx.model), tool: event.toolName });
+    return { block: true, reason: `Sensitive path requires a ${policy.sensitiveMinimumTier}-tier model; routing will step up before the next turn.` };
+  }));
 
-    const contextUsage = ctx.getContextUsage?.();
-    const prefixTokens = contextUsage?.tokens ?? 0;
-    const repeatedFileEdits = [...state.repeatedFiles.values()].some((n) => n >= 2);
+  pi.on("tool_execution_end", safe("tool_execution_end", (event) => {
+    if (event.isError) { state.recentToolFailure = true; state.cleanTurns = 0; }
+    if (["edit", "write"].includes(event.toolName)) for (const p of pathsFromArgs(event.args)) state.editCounts.set(p, (state.editCounts.get(p) ?? 0) + 1);
+  }));
+
+  pi.on("session_compact", safe("session_compact", () => { state.compacted = true; }));
+
+  pi.on("turn_start", safe("turn_start", async (_e, ctx) => {
+    if (state.pending) { state.pending.switchOutcome ??= "no_assistant_message"; flush(state.pending); state.pending = null; }
+    if (!state.enabled || !ctx.model) return;
+    const usage = ctx.getContextUsage?.();
+    const prefixTokens = Number.isFinite(usage?.tokens) ? usage.tokens : 0;
+    const window = ctx.model.contextWindow;
     const signals = {
       recentToolFailure: state.recentToolFailure,
-      repeatedFileEdits,
-      noProgressTurns: state.noProgressTurns,
-      cleanTurns: state.cleanTurns
+      repeatedFileEdits: [...state.editCounts.values()].some((n) => n >= 2),
+      noProgressTurns: state.noProgressTurns, cleanTurns: state.cleanTurns,
+      contextUtilization: Number.isFinite(window) && window > 0 ? prefixTokens / window : null
     };
-    const currentConfig = models.find((m) => m.provider === ctx.model.provider && m.id === ctx.model.id);
-    const current = currentConfig ?? {
-      provider: ctx.model.provider, id: ctx.model.id, tier: "standard",
-      pricesUsdPerMillion: { input: null, cacheRead: null, cacheWrite: null }
-    };
-    const suggestion = await engine.decide({
-      currentTier: current.tier,
-      signals,
-      eligibleTiers: [...new Set(models.filter((m) => m.allowed).map((m) => m.tier))],
-      policy,
-      signal: ctx.signal
+    const { decision, record } = await routeDecision({
+      engine, policy, currentModel: ctx.model, signals, prefixTokens, taskText: latestUserText(ctx),
+      observedPaths: [...state.observedPaths], taskSpendUsd: state.taskSpendUsd, lastCallAt: state.lastCallAt,
+      compactedSinceLastCall: state.compacted, pinned: state.pinned, signal: ctx.signal
     });
-    const taskText = latestUserText(ctx);
-    const sensitive = (policy.sensitivePaths ?? []).some((p) => taskText.toLowerCase().includes(String(p).toLowerCase()));
-    const requiredTier = sensitive ? policy.sensitiveMinimumTier : suggestion.targetTier;
-    const candidate = models
-      .filter((m) => m.allowed && tierRank(m.tier) >= tierRank(requiredTier))
-      .sort((a, b) => tierRank(a.tier) - tierRank(b.tier) ||
-        a.pricesUsdPerMillion.input - b.pricesUsdPerMillion.input)[0];
-    if (!candidate) return;
-
-    const estimates = estimateNextCall({
-      prefixTokens,
-      current,
-      candidate,
-      lastCallAt: state.lastCallAt,
-      cacheWarmMs: policy.cacheWarmDefaultMs
-    });
-    const decision = applyPolicy({
-      suggestion, current, models, policy, estimates,
-      taskSpendUsd: state.taskSpendUsd,
-      taskText
-    });
-    const record = {
-      timestamp: new Date().toISOString(),
-      policyVersion: policy.version,
-      engine: policy.engine,
-      engineInput: { currentTier: current.tier, signals, prefixTokens },
-      engineOutput: suggestion,
-      action: decision.action,
-      rule: decision.rule,
-      from: modelKey(ctx.model),
-      to: modelKey(decision.model),
-      estimates,
-      actualUsage: null,
-      taskOutcome: null
-    };
-    state.lastDecision = record;
-    state.pendingDecision = record;
-
-    if (decision.action === "switch" && decision.model) {
-      const runtimeModel = ctx.modelRegistry.find(decision.model.provider, decision.model.id);
-      if (runtimeModel) {
-        const changed = await pi.setModel(runtimeModel);
-        if (changed) {
-          state.switches += 1;
-          state.pendingDecision.to = modelKey(decision.model);
-        } else {
-          state.pendingDecision.action = "stay";
-          state.pendingDecision.rule = "pi_set_model_failed";
-        }
-      } else {
-        state.pendingDecision.action = "stay";
-        state.pendingDecision.rule = "candidate_missing_from_pi_registry";
-      }
+    state.lastDecision = record; state.pending = record;
+    if (decision.action === "blocked") {
+      record.switchOutcome = "blocked_fail_closed";
+      ctx.ui?.notify?.(`Routing BLOCKED: ${decision.reason}. Staying on ${modelKey(ctx.model)}; sensitive edits will be refused.`, "error");
+      return;
     }
-  });
+    if (decision.action !== "switch") { record.switchOutcome = "stay"; return; }
+    const rt = ctx.modelRegistry?.find?.(decision.model.provider, decision.model.id);
+    if (!rt) { record.action = "stay"; record.policyRule = "candidate_missing_from_pi_registry"; record.switchOutcome = "failed_not_in_registry"; return; }
+    const ok = await pi.setModel(rt);
+    if (ok) { state.switches += 1; record.switchOutcome = "switched"; state.compacted = false; }
+    else { record.action = "stay"; record.policyRule = "pi_set_model_failed"; record.switchOutcome = "failed_no_auth"; }
+  }));
 
-  pi.on("message_end", (event) => {
-    if (event.message?.role !== "assistant" || !state.pendingDecision) return;
-    const usage = extractUsage(event.message);
-    state.pendingDecision.actualUsage = usage;
-    state.pendingDecision.actualModel = event.message.model ?? null;
-    appendJsonl(traceFile(), state.pendingDecision);
-    state.pendingDecision = null;
-    state.lastCallAt = Date.now();
-    state.calls += 1;
-    if (usage) {
-      for (const key of ["input", "output", "cacheRead", "cacheWrite"]) {
-        if (Number.isFinite(usage[key])) state.usageTotals[key] += usage[key];
-      }
-      if (Number.isFinite(usage.cost)) {
-        state.usageTotals.reportedCost += usage.cost;
-        state.taskSpendUsd += usage.cost;
-      }
-    }
+  pi.on("message_end", safe("message_end", (event) => {
+    const m = event.message;
+    if (m?.role !== "assistant") return;
+    const usage = extractUsage(m);
+    const failed = m.stopReason === "error" || m.stopReason === "aborted";
+    state.calls.push({ model: `${m.provider ?? "?"}/${m.model ?? "?"}`, usage: failed ? null : usage, failed, stopReason: m.stopReason ?? null });
+    state.lastCallAt = Date.now(); state.compacted = false;
+    if (usage?.cost != null) state.taskSpendUsd += usage.cost;
     state.recentToolFailure = false;
-  });
-
-  pi.on("turn_end", (event) => {
-    if (event.toolResults?.some((r) => r.isError)) {
-      state.cleanTurns = 0;
-      state.noProgressTurns += 1;
-    } else {
-      state.cleanTurns += 1;
-      state.noProgressTurns = 0;
+    if (state.pending) {
+      Object.assign(state.pending, { stopReason: m.stopReason ?? null, errorMessage: failed ? String(m.errorMessage ?? "").slice(0, 200) : null, actualUsage: failed ? null : usage, actualModel: m.model ?? null, actualCostUsd: failed ? null : usage?.cost ?? null, usageMissing: failed || usage === null });
+      flush(state.pending); state.pending = null;
     }
-  });
+  }));
 
-  pi.on("agent_settled", () => {
-    const totalInput = state.usageTotals.input;
-    const totalCacheRead = state.usageTotals.cacheRead;
-    const receipt = {
-      createdAt: new Date().toISOString(),
-      policyVersion: policy.version,
-      modelMix: "See traces for per-call model selections",
-      calls: state.calls,
-      switches: state.switches,
-      reportedUsage: state.usageTotals,
-      cacheHitRate: totalInput + totalCacheRead > 0 ? totalCacheRead / (totalInput + totalCacheRead) : null,
-      estimatedPinnedFrontierCostUsd: null,
-      wallClockMs: Date.now() - state.taskStartedAt,
-      note: "Pinned-frontier estimate is intentionally null until provider price and usage accounting are validated."
-    };
+  pi.on("turn_end", safe("turn_end", (event) => {
+    if (event.toolResults?.some((r) => r.isError)) { state.cleanTurns = 0; state.noProgressTurns += 1; }
+    else { state.cleanTurns += 1; state.noProgressTurns = 0; }
+  }));
+
+  pi.on("agent_settled", safe("agent_settled", () => {
+    if (state.pending) { state.pending.switchOutcome ??= "no_assistant_message"; flush(state.pending); state.pending = null; }
+    const receipt = buildReceipt({ calls: state.calls, switches: state.switches, policy, wallClockMs: Date.now() - state.startedAt });
     fs.mkdirSync(path.dirname(receiptFile()), { recursive: true });
     fs.writeFileSync(receiptFile(), JSON.stringify(receipt, null, 2));
+  }));
+
+  const fmt = (d) => d ? `${d.action} (${d.policyRule}) ${d.from} -> ${d.selected}${d.sensitive ? " [sensitive floor " + d.sensitiveFloor + "]" : ""}` : "no decision yet";
+  pi.registerCommand("route", {
+    description: "Routed Harness: /route [status|on|off|pin <provider/model>|unpin|explain|history]",
+    handler: safe("route_command", async (args, ctx) => {
+      const [action = "status", arg] = String(args ?? "").trim().split(/\s+/).filter(Boolean);
+      const say = (t, lvl = "info") => ctx.ui?.notify?.(t, lvl);
+      if (action === "off") { state.enabled = false; say(`Routing OFF; staying on ${modelKey(ctx.model)} (no automatic switches)`, "warning"); }
+      else if (action === "on") { state.enabled = true; state.pinned = null; say("Automatic routing ON"); }
+      else if (action === "unpin") { state.pinned = null; say("Unpinned; routing continues per enabled state"); }
+      else if (action === "pin") {
+        const cfg = policy.models.find((m) => arg === `${m.provider}/${m.id}` && m.allowed);
+        const rt = cfg && ctx.modelRegistry?.find?.(cfg.provider, cfg.id);
+        if (!cfg) say(`${arg ?? "(none)"} is not in the policy allow-list`, "error");
+        else if (!rt) say(`Pi cannot find ${arg} in its registry`, "error");
+        else if (!(await pi.setModel(rt))) say(`No authentication configured for ${arg}`, "error");
+        else { state.pinned = arg; say(`Pinned to ${arg}; automatic switching suspended`, "success"); }
+      }
+      else if (action === "explain") {
+        const d = state.lastDecision;
+        if (!d) return say("No routing decision yet");
+        const e = d.estimates;
+        say([fmt(d), `engine: ${d.engine} -> ${d.engineOutput?.targetTier} (${d.engineOutput?.reason}, conf ${d.engineOutput?.confidence})${d.engineOutput?.fallbackReason ? " [fallback: " + d.engineOutput.fallbackReason + "]" : ""}`,
+          `policy: required tier ${d.requiredTier}; sensitive=${d.sensitive}${d.blockedReason ? "; BLOCKED: " + d.blockedReason : ""}`,
+          e ? `estimate (not actual): stay $${e.stay.totalUsd?.toFixed(4)} vs switch $${e.switch.totalUsd?.toFixed(4)}; cache ${e.cacheWarm ? "warm" : "cold"}; ${e.assumptions.join("; ")}` : "no estimate"].join("\n"));
+      }
+      else if (action === "history") say(state.history.filter((h) => h.action).slice(-10).map((h, i) => `${i + 1}. ${h.timestamp.slice(11, 19)} ${fmt(h)}`).join("\n") || "No decisions yet");
+      else say(`Routing: ${state.enabled ? "ON" : "OFF"}${state.pinned ? ` | pinned ${state.pinned}` : ""} | model: ${modelKey(ctx.model)} | engine: ${engine.name} | policy v${policy.version} | last: ${fmt(state.lastDecision)} | switches: ${state.switches}${state.modelIssues?.length ? " | issues: " + state.modelIssues.join("; ") : ""}`);
+    })
   });
+
+  opts.onState?.(state); // test hook only
 }

@@ -1,47 +1,68 @@
 import { tierRank } from "./switch-cost.js";
+import { pathIsSensitive, textMentionsSensitivePath } from "./paths.js";
+export { pathIsSensitive };
 
-export function pathIsSensitive(text, configuredPaths = []) {
-  const normalized = String(text ?? "").replaceAll("\\\\", "/").toLowerCase();
-  return configuredPaths.some((p) => normalized.includes(String(p).toLowerCase()));
+export const TIERS = ["economy", "standard", "frontier"];
+
+export function isEligible(m) {
+  const p = m?.pricesUsdPerMillion;
+  return m?.allowed === true && m.provider && m.id && TIERS.includes(m.tier) &&
+    [p?.input, p?.output, p?.cacheRead, p?.cacheWrite].every((v) => Number.isFinite(v) && v >= 0);
 }
 
-export function applyPolicy({ suggestion, current, models, policy, estimates, taskSpendUsd = 0, taskText = "" }) {
-  const eligible = models.filter((m) => m.allowed === true && m.provider && m.id &&
-    ["economy", "standard", "frontier"].includes(m.tier) &&
-    Number.isFinite(m.pricesUsdPerMillion?.input) &&
-    Number.isFinite(m.pricesUsdPerMillion?.cacheRead) &&
-    Number.isFinite(m.pricesUsdPerMillion?.cacheWrite));
+/** Cheapest eligible model at exactly `tier` or above, preferring the lowest tier then lowest input price. */
+export function pickCandidate(models, tier) {
+  return models.filter(isEligible).filter((m) => tierRank(m.tier) >= tierRank(tier))
+    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || a.pricesUsdPerMillion.input - b.pricesUsdPerMillion.input)[0];
+}
 
-  const sensitive = pathIsSensitive(taskText, policy.sensitivePaths);
+/**
+ * Policy is the final authority. Engine advice only picks a *requested* tier; the policy
+ * 1) computes the required floor from sensitivity (observed tool paths and task text can only RAISE it),
+ * 2) limits step-down to one tier, 3) selects exactly one candidate, 4) prices that candidate via `estimate(candidate)`,
+ * 5) fails closed (action "blocked") when a mandatory floor cannot be met.
+ */
+export function applyPolicy({ suggestion, current, models, policy, estimate, estimates, taskSpendUsd = 0, taskText = "", observedPaths = [], pinned = null }) {
+  const sensitive = observedPaths.some((p) => pathIsSensitive(p, policy.sensitivePaths)) ||
+    textMentionsSensitivePath(taskText, policy.sensitivePaths);
   const floor = sensitive ? policy.sensitiveMinimumTier : "economy";
-  const requestedTier = suggestion.targetTier;
-  const requiredTier = tierRank(requestedTier) < tierRank(floor) ? floor : requestedTier;
+  const curRank = tierRank(current?.tier ?? "standard");
+  const reqRank = tierRank(suggestion.targetTier);
 
-  const candidates = eligible
-    .filter((m) => tierRank(m.tier) >= tierRank(requiredTier))
-    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier) ||
-      a.pricesUsdPerMillion.input - b.pricesUsdPerMillion.input);
+  let requestedRank = reqRank;
+  let steppedDownLimited = false;
+  if (reqRank < curRank - 1) { requestedRank = curRank - 1; steppedDownLimited = true; } // one-tier step-down
+  const requiredRank = Math.max(requestedRank, tierRank(floor));
+  const requiredTier = TIERS[requiredRank];
+  const base = { sensitive, floor, requiredTier, steppedDownLimited };
 
-  if (!candidates.length) {
-    return { action: "stay", model: current, rule: sensitive ? "floor_unavailable" : "no_eligible_candidate", sensitive };
+  if (pinned) return { action: "stay", model: current, rule: "manual_pin", ...base };
+
+  const candidate = pickCandidate(models, requiredTier);
+  const currentMeetsFloor = tierRank(current?.tier ?? "standard") >= tierRank(floor);
+  if (!candidate) {
+    return sensitive && !currentMeetsFloor
+      ? { action: "blocked", model: current, rule: "floor_unavailable", reason: `no eligible ${floor}+ model for sensitive work`, ...base }
+      : { action: "stay", model: current, rule: "no_eligible_candidate", ...base };
   }
 
-  const candidate = candidates[0];
-  if (candidate.provider === current?.provider && candidate.id === current?.id) {
-    return { action: "stay", model: current, rule: "already_on_candidate", sensitive };
-  }
-  if (taskSpendUsd >= policy.taskCostCeilingUsd) {
-    return { action: "stay", model: current, rule: "task_cost_ceiling_reached", sensitive };
-  }
+  const est = estimate ? estimate(candidate) : estimates;
+  const same = candidate.provider === current?.provider && candidate.id === current?.id;
+  if (same) return { action: "stay", model: current, rule: "already_on_candidate", estimates: est, ...base };
 
-  const stay = estimates?.stay?.totalUsd;
-  const switching = estimates?.switch?.totalUsd;
-  const forcedStepUp = sensitive && tierRank(candidate.tier) >= tierRank(floor) &&
-    tierRank(current?.tier ?? "economy") < tierRank(floor);
+  const forcedStepUp = sensitive && !currentMeetsFloor;
+  const switchCost = est?.switch?.totalUsd ?? est?.switch?.inputUsd ?? null;
+  const stayCost = est?.stay?.totalUsd ?? est?.stay?.inputUsd ?? null;
 
-  if (!forcedStepUp && (stay == null || switching == null || switching > stay)) {
-    return { action: "stay", model: current, rule: "switch_first_call_cost_exceeds_stay", sensitive, candidate };
+  if (forcedStepUp) {
+    // Mandatory: never silently stay under-tier, never let the ceiling downgrade the floor.
+    if (taskSpendUsd >= policy.taskCostCeilingUsd || (switchCost != null && taskSpendUsd + switchCost > policy.taskCostCeilingUsd)) {
+      return { action: "blocked", model: current, candidate, rule: "floor_exceeds_cost_ceiling", reason: "mandatory sensitive-path model does not fit the task cost ceiling", estimates: est, ...base };
+    }
+    return { action: "switch", model: candidate, rule: "sensitive_path_floor", estimates: est, ...base };
   }
-
-  return { action: "switch", model: candidate, rule: forcedStepUp ? "sensitive_path_floor" : "engine_advice_and_economics", sensitive };
+  if (taskSpendUsd >= policy.taskCostCeilingUsd) return { action: "stay", model: current, rule: "task_cost_ceiling_reached", estimates: est, ...base };
+  if (stayCost == null || switchCost == null) return { action: "stay", model: current, rule: "estimate_unavailable", estimates: est, ...base };
+  if (switchCost > stayCost) return { action: "stay", model: current, rule: "switch_first_call_cost_exceeds_stay", candidate, estimates: est, ...base };
+  return { action: "switch", model: candidate, rule: "engine_advice_and_economics", estimates: est, ...base };
 }

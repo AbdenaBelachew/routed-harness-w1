@@ -101,3 +101,23 @@ The assignment deadlines are UTC. Addis Ababa is UTC+3, so 20:00 UTC corresponds
 - Never call a local smoke test a benchmark result.
 - Keep every known limitation in KNOWN_GAPS.md; an undisclosed gap caps every final rubric row at 3.
 - Every performance claim must cite exact run files and trace records; confidence must not exceed what the held-out sample supports.
+
+---
+
+## Implementation status (2026-12-08, policy v0.2.0)
+
+Classification: VERIFIED = executed here and observed; IMPLEMENTED = coded and unit-tested only; OPEN = not done / blocked.
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Two providers / ≥3× price ratio / ids exist in Pi catalog | VERIFIED | `node scripts/catalog.mjs`; startup check reported `modelConfigIssues: []` in a real Pi 1.8.0 session (`evidence/pi-smoke-openai-nocredits.trace.jsonl`) |
+| Policy: sensitive floor, tool-observed paths, normalisation, fail-closed block, one-tier step-down | IMPLEMENTED (unit tests `test/policy.test.js`, `test/paths.test.js`) | |
+| Cache-aware estimator (warm/cold/expired/provider switch/unsupported/write premium/output/tiers) | IMPLEMENTED (`test/switch-cost.test.js`); provider-reported actuals not yet reconciled against estimates in a live run | |
+| Rules + LLM engines, timeout/retry/429/fallback | IMPLEMENTED (mock `fetch`; no live LLM-engine call made) | |
+| Pi hooks, `/route`, receipt, traces | IMPLEMENTED against a mock of the documented API; extension load + one decision trace + receipt VERIFIED in a real Pi 1.8.0 run (provider call itself failed: no OpenAI credits) | |
+| Docker isolation | VERIFIED: image builds, runs non-root, no `.env`/key in image, 58 tests pass inside | |
+| Sub-task routing with child session | OPEN (spec builder only) | |
+| Harbor loading, held-out IDs, A/B/Best results, outcome join | BLOCKED (held-out IDs not supplied; Harbor adapter unproven) | |
+| Admission (Sim Hours Import & check) | BLOCKED (tool not available here) | |
+
+Defects found and fixed during this pass: `cacheWrite:0` priced as $0 (`0 ?? input`); candidate chosen in `index.js` but a different one priced in policy; engine could pick economy for sensitive work when only task text was inspected; failed provider calls counted as zero-cost calls; pending decision lost on error paths; no LLM timeout.

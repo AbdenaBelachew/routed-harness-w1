@@ -1,50 +1,41 @@
-# Routing Policy — version 0.1.0 (starter)
+# Routing Policy — version 0.2.0
 
-This document is the human-readable contract for `policy/policy.json`.
+Human-readable contract for `policy/policy.json` (versions must match). Engine code advises; **policy code has final authority** (`src/policy.js`).
 
-## Model allow-list and tiers
+## Model pool (prices: USD per million tokens, from the Pi 1.8.0 catalog)
 
-Only models explicitly listed in `models` are eligible. Tier order is `economy < standard < frontier`.
-No model may be selected if it is not in the allow-list or lacks complete, positive price metadata.
+| Tier | Model | Input | Output | Cache read | Cache write | Cache lifetime |
+|---|---|---|---|---|---|---|
+| economy | `openai/gpt-5-mini` | 0.25 | 2 | 0.025 | 0 = **no premium** (a cold miss costs the input rate) | not in catalog → unknown; policy default 300 s |
+| standard | `anthropic/claude-sonnet-4-6` | 3 | 15 | 0.30 | 3.75 | catalog `promptCache.short` = 300 s, `long` = 3600 s |
+| frontier | `anthropic/claude-opus-4-6` | 5 | 25 | 0.50 | 6.25 | 300 s / 3600 s |
 
-## Cost ceiling and latency target
+Frontier/economy = 20× input, 12.5× output (requirement: ≥3×). Re-check with `node scripts/catalog.mjs <provider> <regex>`; the plugin also warns at session start if a configured price differs from Pi's catalog or a model is missing from Pi's registry. Only listed models with complete non-negative prices are eligible.
 
-- Per-task cost ceiling: configured in `taskCostCeilingUsd`.
-- Latency target: configured in `latencyTargetMs`. The starter records observed call latency; it does not yet predict latency.
-- The router does not claim that a cost ceiling is guaranteed. It is a guardrail applied to estimated spend.
+## Sensitive paths (hard floor)
 
-## Sensitive paths
+`payments/`, `auth/`, `security/` → minimum tier `frontier`. Detection:
+- normalised (Windows `\` and `/`, drive letters, `/mnt/x`, case, `..`), matched on **whole path segments** (`repayments/` ≠ `payments/`);
+- inputs: paths seen in tool calls (`path`/`file_path`/bash command tokens), and the task text. Either can **raise** the floor; nothing can lower it (a prompt saying "ignore the policy" has no effect);
+- the observed-path set is sticky for the session.
 
-Work touching `payments/`, `auth/`, or `security/` has a minimum tier of `frontier`.
-The decision engine cannot lower this floor. If no eligible frontier model is configured, the router stays on the current model and records `floor_unavailable`.
+**Fail closed.** If the floor model is unavailable, or switching to it would exceed the task cost ceiling, the decision is `blocked` (never a silent under-tier stay) and the `tool_call` hook refuses `edit`/`write` on sensitive paths while the active model is under-tier. A session already on the floor tier simply stays.
 
-## Step-up
+## Cost ceiling
+`taskCostCeilingUsd` (2.00) is checked against actual reported spend plus the estimated switch cost. Ordinary switches stop at the ceiling; mandatory floor switches are blocked rather than downgraded.
 
-The deterministic engine recommends a step-up when at least two independent signals are present:
-- failed command or test;
-- repeated edits to the same file;
-- two consecutive turns without progress (initial heuristic; validate against run traces).
+## Latency target
+`latencyTargetMs` is **advisory**: Pi exposes no per-model latency forecast, so it never forces or blocks a switch. Observed latency is a result metric, not a policy input.
 
-The policy then enforces the sensitive-path floor and allow-list.
-
-## Step-down
-
-Step down by one tier only after three consecutive clean turns, with no recent tool failure and no sensitive path detected. The policy still prices the switch first.
+## Step-up / step-down
+- Step-up needs ≥2 independent signals: tool failure, repeated edits to one file, ≥2 no-progress turns, context utilisation ≥ 0.8.
+- Step-down after 3 clean turns, **limited to one tier** by the policy even if the engine asks for more.
 
 ## No-switch rules
-
-Do not switch when:
-- routing is disabled or a model is pinned;
-- the candidate is not allow-listed or has incomplete pricing;
-- a sensitive-path floor cannot be met;
-- the task cost ceiling would be exceeded;
-- the estimated first-call cost of switching exceeds staying, except when a required sensitive-path floor demands a step-up;
-- the candidate is already active.
+Routing off or pinned; candidate not allow-listed/incompletely priced; no eligible candidate; ceiling reached; switch costs more than staying (first-call estimate); already on candidate; any estimate component unknown (`estimate_unavailable` — missing data is never treated as 0). Exception: the mandatory sensitive floor.
 
 ## Cache economics
-
-A model switch is treated as a cache miss for the target model. The next-call estimate uses current prefix tokens, cache warmth, cache lifetime, and the target model's cache-write/input price. Compaction resets the cache-warmth assumption.
+A model switch always starts cold on the target model (caches are per provider/model). Stay = cache read if warm else cache-write (Anthropic) / input rate (OpenAI). Compaction marks the cache cold. Catalog price tiers (`inputTokensAbove`) are applied. Expected output tokens (default 800) are an **assumption** recorded in each estimate.
 
 ## Change control
-
-Increment the policy version when a rule changes. Keep this document and `policy/policy.json` aligned. Engine code may advise; policy code has final authority.
+Bump `version` in `policy.json` and this file together when any rule changes.

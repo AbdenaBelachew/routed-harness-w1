@@ -1,20 +1,23 @@
-# Known gaps
+# Known gaps (updated for policy v0.2.0)
 
-1. Model pool and real provider prices are not configured; the required two-provider pool and >=3x price ratio are not demonstrated.
-2. The LLM decision engine is an optional OpenAI-compatible endpoint and has not been security- or quality-validated.
-3. Fresh-context sub-task spec construction exists, but child-agent execution is not integrated yet.
-4. Provider cache usage field mappings and cost semantics need provider-by-provider validation.
-5. The pinned-frontier cost estimate is not implemented in the receipt yet.
-6. `pi.setModel()` taking effect on the next request during an active multi-turn run has not yet been experimentally verified on the pinned Pi version.
-7. Harbor's Pi adapter command, extension discovery path and plugin loading have not yet been demonstrated in a Harbor run.
-8. No Sim Hours world has been imported and no Admission checks have been run; scenario blueprints are drafts only.
-9. No shared held-out SWE-rebench task IDs or A/B/Best results are available yet.
-10. Sensitive-path detection currently checks the latest user request text, not the actual paths accessed or modified by tools.
-11. The cache-warm lifetime is currently one global policy value rather than a per-provider/per-model value.
-12. The trace writer uses one pending-decision slot and only flushes on an assistant `message_end`; error/abort paths may leave a decision unrecorded.
-13. The receipt's cache-hit calculation and reported usage aggregation have not been validated against provider-specific semantics.
-14. The policy describes a latency target and one-tier step-down, but those behaviors are not fully enforced by the current implementation.
-15. The policy and index can select a candidate before all policy validation is complete; candidate selection and switch-cost estimation must be made a single shared operation.
-16. Task outcomes are not yet joined from Harbor results into decision traces.
-17. No evidence yet demonstrates extension loading in a Harbor Pi run or proves the plugin's own startup marker in the raw Harbor output.
-18. Local tests are only unit tests for the starter modules; they do not constitute Pi integration, Harbor smoke tests, or benchmark evidence.
+## Closed since the starter
+- Real two-provider pool with catalog prices and ≥3× ratio (see POLICY.md).
+- Per-model cache lifetime and write-premium semantics; `cacheWrite: 0` no longer priced as free.
+- Policy: tool-observed + segment-normalised sensitive paths, fail-closed `blocked`, one-tier step-down, single candidate priced once.
+- LLM engine: timeout, retry/429, schema validation, rules fallback.
+- Trace: per-turn decision with flush on turn start/settle, sessionId, redaction; receipt with model mix and labelled pinned-model estimate.
+- Docker: non-root, read-only rootfs, caps dropped, no source/socket/home mounts.
+
+## Open
+1. **No live model completion and no live routing switch.** Two real Pi 1.8.0 sessions (OpenAI, Anthropic) loaded the extension, passed the startup model/price check, made a routing decision and wrote a trace + receipt (`evidence/pi-smoke-*`), but both providers returned "no credits" (HTTP 400/billing), so no usage, cache or cost figures were observed and no `setModel` switch ran live (only against a mocked Pi).
+2. `pi.setModel()` timing during an active multi-turn run (next request vs. current) is unverified on 1.8.0; the plugin only switches at `turn_start`.
+3. Pi's `transformMessages()` drops prior-model `thinking` blocks on a model change (read from source, not experimentally observed); the plugin does not mitigate it beyond cost gating.
+4. Sub-task routing: `buildSubtaskSpec` builds an isolated spec, but **no child Pi session is launched**. Not claimed.
+5. `agent_settled` receipt cannot see Harbor task outcome; outcome join is not implemented (`taskOutcome` is always null in traces).
+6. Pinned-model cost in the receipt re-prices actual tokens at the pinned model's rates assuming the same cache split — an estimate.
+7. Anthropic 1-hour cache (2× write) is not modelled; the plugin assumes the 5-minute default retention.
+8. OpenAI cache lifetime is not in the Pi catalog (unknown); policy default 300 s is an assumption.
+9. Harbor Pi adapter loading of the extension is unproven; no held-out IDs supplied (HELDOUT.md pending); no A/B/Best results exist.
+10. Sim Hours Import & check has not been run (interim/ADMISSION.md = PENDING).
+11. Context-window difference between models is not checked before a switch (all three configured windows ≥ 400k).
+12. Latency target is advisory only.

@@ -1,34 +1,20 @@
 import { validateSuggestion } from "./interface.js";
 
 export class RulesEngine {
+  name = "rules";
   async decide(input) {
-    const signals = input.signals ?? {};
-    const stepUpCount = [
-      signals.recentToolFailure === true,
-      signals.repeatedFileEdits === true,
-      signals.noProgressTurns >= 2
+    const s = input.signals ?? {};
+    const p = input.policy ?? {};
+    const stepUp = [
+      s.recentToolFailure === true,
+      s.repeatedFileEdits === true,
+      s.noProgressTurns >= 2,
+      Number.isFinite(s.contextUtilization) && s.contextUtilization >= (p.contextUtilizationStepUp ?? 0.8)
     ].filter(Boolean).length;
-
-    let suggestion;
-    if (stepUpCount >= (input.policy.stepUpSignalsRequired ?? 2)) {
-      suggestion = {
-        targetTier: "frontier",
-        reason: `step_up:${stepUpCount}_independent_run_signals`,
-        confidence: 0.85
-      };
-    } else if ((signals.cleanTurns ?? 0) >= (input.policy.cleanTurnsBeforeStepDown ?? 3)) {
-      suggestion = {
-        targetTier: "economy",
-        reason: "step_down_after_clean_turns",
-        confidence: 0.75
-      };
-    } else {
-      suggestion = {
-        targetTier: input.currentTier ?? "standard",
-        reason: "hold_current_tier",
-        confidence: 0.7
-      };
-    }
-    return validateSuggestion(suggestion);
+    let out;
+    if (stepUp >= (p.stepUpSignalsRequired ?? 2)) out = { targetTier: "frontier", reason: `step_up:${stepUp}_independent_signals`, confidence: 0.85 };
+    else if ((s.cleanTurns ?? 0) >= (p.cleanTurnsBeforeStepDown ?? 3)) out = { targetTier: "economy", reason: "step_down_after_clean_turns", confidence: 0.75 };
+    else out = { targetTier: input.currentTier ?? "standard", reason: "hold_current_tier", confidence: 0.7 };
+    return validateSuggestion(out);
   }
 }

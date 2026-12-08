@@ -1,14 +1,26 @@
+# Usage (from repo root):  docker compose -f docker/compose.yaml run --rm routed-harness
+# Secrets: export ONLY the key a test needs in your shell (e.g. ANTHROPIC_API_KEY); nothing is read from the host home.
 services:
   routed-harness:
     build:
-      context: .
-      dockerfile: Dockerfile
-    working_dir: /workspace
-    volumes:
-      - ..:/workspace
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: routed-harness:0.2.0
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    privileged: false
+    pids_limit: 256
+    mem_limit: 2g
+    tmpfs: ["/tmp:size=256m", "/home/runner:size=64m,uid=10001,gid=10001"]
+    working_dir: /work
     environment:
       ROUTER_ENGINE: ${ROUTER_ENGINE:-rules}
-    # Add only the specific provider key needed for a test at runtime.
-    # Do not mount ~/.config, ~/.pi, ~/.ssh, or the host home directory.
-    stdin_open: true
-    tty: true
+      ROUTER_TRACE_OUT: /out
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      # Only these two output dirs are writable; no host home, no docker socket, no source mount.
+      - ../traces:/out/traces
+      - ../runs:/out/runs
