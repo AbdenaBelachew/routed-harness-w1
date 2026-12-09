@@ -29,3 +29,5 @@
 16. Scenario incidents in `interim/world/` are reconstructions; only the mechanisms listed in `FAILURES.md` were reproduced. Sim Hours `Import & check` still NOT RUN.
 17. Item 1 above also applies to older `evidence/pi-smoke-*` receipts: they show usage `0` for a failed call, written by an earlier receipt version; current code writes `null` (observed 2026-12-08).
 18. `.env` on this machine holds real keys (ignored by git, excluded by `.dockerignore`, never passed to the container by us). It must stay out of any commit; `NVIDIA_API_KEY` is read by nothing in this repo.
+19. **OpenAI cache lifetime is known now but not modelled.** Official docs (2026-12-09): `in_memory` ~5–10 min up to 1 h; non-ZDR orgs default to `24h`. The policy still uses a 300 s default for `gpt-5-mini`, so the plugin can call a warm OpenAI cache cold (overestimates the cost of staying). Org ZDR status is unknown.
+20. **SOURCES.md Observation B/1 (`setModel` timing via fauxProvider) has no retained script** and contradicts gap #2; treated as unverified.

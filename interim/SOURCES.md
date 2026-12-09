@@ -74,3 +74,26 @@
 2. **OpenAI machine-routing cache hit rate & org ZDR status:** Actual OpenAI `cached_tokens` retention beyond 5–10 minutes depends on machine affinity and whether Zero Data Retention is disabled for 24h retention.
 3. **Harbor `0.28.0` Pi plugin discovery path:** Local `harbor` CLI is not on host PATH; exact Harbor adapter extension-loading invocation inside Docker remains to be verified in Phase 2 (`KNOWN_GAPS.md` #7, #17).
 4. **Incident metrics in `RH-01`, `RH-02`, `RH-03` Public Halves:** All Copperline ticket IDs (`CL-4182`, `CL-4219`, `CL-4251`, `CL-4252`), timestamps, and token totals are internally consistent simulated incident data grounded in the verified behaviors above, not real production incidents.
+
+---
+
+## 4. Official price verification (2026-12-09) and audit corrections
+
+Fetched from the providers' own pages on 2026-12-09 (read by a fetch subagent; the quoted rows are verbatim from its report). These **confirm** the Pi 1.8.0 catalog values used in `policy/policy.json`.
+
+| Model | Source page | Verbatim evidence (USD / MTok) | Matches policy? |
+|---|---|---|---|
+| `claude-opus-4-6` | Anthropic *Pricing*, `https://platform.claude.com/docs/en/about-claude/pricing` | "Claude Opus 4.6 \| $5 \| $6.25 (5m write) \| $10 (1h write) \| $0.50 (hit) \| $25 (output)" | Yes |
+| `claude-sonnet-4-6` | same | "Claude Sonnet 4.6 \| $3 \| $3.75 \| $6 \| $0.30 \| $15" | Yes |
+| `gpt-5-mini` | OpenAI *Pricing*, `https://developers.openai.com/api/docs/pricing` (redirected from platform.openai.com) | "gpt-5-mini \| $0.25 \| $2.00 \| $0.025" (Standard tier: input, output, cached input) | Yes |
+
+Cache semantics, from the official pages: Anthropic lists a 5-minute write (1.25×) and a 1-hour write (2×); the page does **not** say which is the default (the "5 minutes is default" statement is carried from the Anthropic prompt-caching guide cited above and from Pi's catalog `promptCache.short`=300 s, not from the pricing page). OpenAI prompt caching: `in_memory` retention "around 5 to 10 minutes of inactivity, up to one hour"; `24h` extended retention; "Organizations without Zero Data Retention enabled default to `24h`"; for earlier models including gpt-5-mini there is "No additional cache-write charge". The OpenAI page was truncated in the fetch (about 39,900 of 59,100 characters); the quoted sections were in the verbatim part.
+
+**Consequence for the plugin (new gap):** `policy.json` gives `gpt-5-mini` `warmMs: null` → default 300 s. For an org without ZDR, OpenAI's default retention is 24 h, so the plugin may treat a still-warm OpenAI cache as cold (it overestimates the cost of *staying* on gpt-5-mini after >5 min; conservative, but inaccurate). Recorded as KNOWN_GAPS #19. Not tested live; org ZDR status is unknown to us.
+
+### Corrections to sections 2–3 above (made by the 2026-12-09 audit)
+- "npm test (5/5 passing)" is stale: current result is 58 tests (59 on the host runner), 0 failures.
+- Observations A and C describe the **starter v0.1.0** code and were re-run on 2026-12-08 (`evidence/observed-repro-2026-12-08.txt`, `evidence/repro-starter-v0.1.0.mjs`). Both defects are **fixed** in v0.2.0.
+- Observation B, Procedure 2 (`transformMessages` drops thinking blocks) was re-run by `scripts/repro-thinking-drop.mjs` and confirmed (same model keeps 1, different model keeps 0).
+- Observation B, Procedure 1 (live `AgentSession` + `fauxProvider`, "`setModel()` in `turn_start` takes effect on the current turn's request") was recorded in an earlier authoring pass. **The script was not retained in the repository and has not been re-run by this audit**; it conflicts with `KNOWN_GAPS.md` #2 ("unverified"). Treat it as **unverified** until a retained script reproduces it (see `PREDICTIONS.md` P-07 at 0.70).
+- Evidence class legend used in this register: *documented* (provider/Pi docs), *observed* (we executed it and kept the output), *source-read* (read from code, not executed), *inference*, *unverified*.
