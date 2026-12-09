@@ -8,3 +8,5 @@ traces/*
 !traces/.gitkeep
 .interim-cache/
 .DS_Store
+
+.mcp.json
