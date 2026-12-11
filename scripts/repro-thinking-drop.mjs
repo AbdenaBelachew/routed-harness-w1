@@ -14,5 +14,5 @@ const assistant = (provider, model) => ({
 const msgs = [{ role: "user", content: "fix it", timestamp: 0 }, assistant("anthropic", "claude-opus-4-6")];
 const target = (provider, id) => ({ provider, id, api: "anthropic-messages", input: ["text"] });
 const count = (out) => out.flatMap((m) => m.content ?? []).filter((b) => b?.type === "thinking").length;
-console.log("same model     thinking blocks kept:", count(transformMessages(structuredClone(msgs), target("anthropic", "claude-opus-4-6"))));
-console.log("different model thinking blocks kept:", count(transformMessages(structuredClone(msgs), target("anthropic", "claude-sonnet-4-6"))));
+console.log(`same model     thinking blocks kept: ${count(transformMessages(structuredClone(msgs), target("anthropic", "claude-opus-4-6")))}`);
+console.log(`different model thinking blocks kept: ${count(transformMessages(structuredClone(msgs), target("anthropic", "claude-sonnet-4-6")))}`);
