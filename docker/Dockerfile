@@ -8,6 +8,8 @@ RUN npm ci --include=dev --ignore-scripts && npm cache clean --force
 COPY src ./src
 COPY policy ./policy
 COPY test ./test
+COPY scripts ./scripts
+COPY harbor ./harbor
 # Non-root, no login shell privileges; output dirs are the only writable paths (mounted at run time).
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin runner \
  && mkdir -p /out/traces /out/runs /home/runner /work && chown -R runner:runner /out /home/runner /work

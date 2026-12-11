@@ -15,6 +15,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
 const PATH_ARGS = ["path", "file_path", "filePath"];
 const TRACE_LABEL = process.env.ROUTER_TRACE_LABEL || "best";
+/** Optional external task id (Harbor does not pass one; set via agent env `ROUTER_TASK_ID`). Never invented. */
+const TASK_ID = process.env.ROUTER_TASK_ID || null;
+const safeName = (s) => String(s ?? "").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 64) || "nosession";
 
 export function loadPolicy(file = process.env.ROUTER_POLICY ? path.resolve(repoRoot, process.env.ROUTER_POLICY) : path.join(repoRoot, "policy", "policy.json")) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -57,7 +60,8 @@ export default function routedHarness(pi, opts = {}) {
   const outDir = opts.outDir ?? process.env.ROUTER_TRACE_OUT ?? repoRoot;
   const day = () => new Date().toISOString().slice(0, 10);
   const traceFile = () => path.join(outDir, "traces", `${day()}-${TRACE_LABEL}.jsonl`);
-  const receiptFile = () => path.join(outDir, "runs", `${day()}-${TRACE_LABEL}-receipt.json`);
+  // One receipt per session: a shared day+label name made concurrent/sequential tasks overwrite each other's receipt.
+  const receiptFile = () => path.join(outDir, "runs", `${day()}-${TRACE_LABEL}-${safeName(state.sessionId)}-receipt.json`);
 
   const state = {
     sessionId: null, enabled: true, pinned: null, lastCallAt: null, compacted: false,
@@ -73,7 +77,7 @@ export default function routedHarness(pi, opts = {}) {
     }
   };
 
-  const flush = (rec) => { if (rec) { state.history.push(rec); state.history = state.history.slice(-50); try { appendJsonl(traceFile(), redact({ sessionId: state.sessionId, ...rec })); } catch { /* ignore */ } } };
+  const flush = (rec) => { if (rec) { state.history.push(rec); state.history = state.history.slice(-50); try { appendJsonl(traceFile(), redact({ sessionId: state.sessionId, taskId: TASK_ID, ...rec })); } catch { /* ignore */ } } };
 
   pi.on("session_start", safe("session_start", async (_e, ctx) => {
     state.sessionId = ctx.sessionManager?.getSessionId?.() ?? randomUUID();
@@ -84,7 +88,12 @@ export default function routedHarness(pi, opts = {}) {
       if (!m.referencePrices && rt.cost && ["input", "output", "cacheRead", "cacheWrite"].some((k) => rt.cost[k] !== m.pricesUsdPerMillion[k])) issues.push(`${modelKey(m)} price differs from Pi catalog`);
       if (rt.input && !rt.input.includes("text")) issues.push(`${modelKey(m)} lacks text input`);
     }
-    flush({ timestamp: new Date().toISOString(), event: "router_loaded", policyVersion: policy.version, engine: engine.name, modelConfigIssues: issues });
+    // Evidence must not vanish silently: probe the output dir now and say so if it is not writable.
+    let outDirWritable = true;
+    try { fs.mkdirSync(path.join(outDir, "traces"), { recursive: true }); fs.mkdirSync(path.join(outDir, "runs"), { recursive: true }); fs.accessSync(path.join(outDir, "traces"), fs.constants.W_OK); fs.accessSync(path.join(outDir, "runs"), fs.constants.W_OK); }
+    catch (err) { outDirWritable = false; console.error(`[routed-harness] output dir ${outDir} is not writable (${err.code ?? err.message}); traces and receipts will NOT be saved. Set ROUTER_TRACE_OUT to a writable path.`); }
+    state.outDirWritable = outDirWritable;
+    flush({ timestamp: new Date().toISOString(), event: "router_loaded", policyVersion: policy.version, engine: engine.name, modelConfigIssues: issues, outDir, outDirWritable });
     ctx.ui?.notify?.(`Routed Harness loaded (policy v${policy.version})${issues.length ? ` — ${issues.length} model issue(s): see /route status` : ""}`, issues.length ? "warning" : "info");
     state.modelIssues = issues;
   }));
@@ -130,7 +139,7 @@ export default function routedHarness(pi, opts = {}) {
       observedPaths: [...state.observedPaths], taskSpendUsd: state.taskSpendUsd, lastCallAt: state.lastCallAt,
       compactedSinceLastCall: state.compacted, pinned: state.pinned, signal: ctx.signal
     });
-    state.lastDecision = record; state.pending = record;
+    state.lastDecision = record; state.pending = record; state.pendingStartedAt = Date.now();
     if (decision.action === "blocked") {
       record.switchOutcome = "blocked_fail_closed";
       ctx.ui?.notify?.(`Routing BLOCKED: ${decision.reason}. Staying on ${modelKey(ctx.model)}; sensitive edits will be refused.`, "error");
@@ -156,7 +165,7 @@ export default function routedHarness(pi, opts = {}) {
     if (state.pending) {
       // A switch whose very first call errors must not read as a clean "switched" (observed: Gemini 400 after a cross-provider switch).
       if (failed && state.pending.switchOutcome === "switched") state.pending.switchOutcome = "switched_then_call_failed";
-      Object.assign(state.pending, { stopReason: m.stopReason ?? null, errorMessage: failed ? String(m.errorMessage ?? "").slice(0, 200) : null, actualUsage: failed ? null : usage, actualModel: m.model ?? null, actualCostUsd: failed ? null : usage?.cost ?? null, usageMissing: failed || usage === null });
+      Object.assign(state.pending, { latencyMs: state.pendingStartedAt ? Date.now() - state.pendingStartedAt : null, stopReason: m.stopReason ?? null, errorMessage: failed ? String(m.errorMessage ?? "").slice(0, 200) : null, actualUsage: failed ? null : usage, actualModel: m.model ?? null, actualCostUsd: failed ? null : usage?.cost ?? null, usageMissing: failed || usage === null });
       flush(state.pending); state.pending = null;
     }
   }));
@@ -168,7 +177,7 @@ export default function routedHarness(pi, opts = {}) {
 
   pi.on("agent_settled", safe("agent_settled", () => {
     if (state.pending) { state.pending.switchOutcome ??= "no_assistant_message"; flush(state.pending); state.pending = null; }
-    const receipt = buildReceipt({ calls: state.calls, switches: state.switches, policy, wallClockMs: Date.now() - state.startedAt });
+    const receipt = { sessionId: state.sessionId, taskId: TASK_ID, ...buildReceipt({ calls: state.calls, switches: state.switches, policy, wallClockMs: Date.now() - state.startedAt }) };
     fs.mkdirSync(path.dirname(receiptFile()), { recursive: true });
     fs.writeFileSync(receiptFile(), JSON.stringify(receipt, null, 2));
   }));

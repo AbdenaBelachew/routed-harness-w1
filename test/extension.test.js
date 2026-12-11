@@ -160,3 +160,18 @@ test("a switched turn whose call errors is recorded as switched_then_call_failed
   const rec = h.trace().find((r) => r.action === "switch");
   assert.equal(rec.switchOutcome, "switched_then_call_failed"); assert.equal(rec.actualUsage, null);
 });
+
+test("trace completeness: a completed turn's record carries every field the spec lists (null when unknown, never invented)", async () => {
+  const h = harness({ model: sonnet });
+  await h.emit("session_start");
+  await h.emit("turn_start");
+  await h.emit("message_end", assistant("claude-sonnet-4-6", { input: 100, output: 10, cacheRead: 300, cacheWrite: 0, totalTokens: 410, cost: { total: 0.005 } }));
+  await h.emit("agent_settled");
+  const rec = h.trace().find((r) => r.policyRule);
+  for (const k of ["timestamp", "sessionId", "taskId", "engine", "engineInput", "engineOutput", "policyRule", "from", "selected", "estimates", "switchOutcome", "actualUsage", "latencyMs", "taskOutcome"]) assert.ok(k in rec, `missing ${k}`);
+  assert.equal(rec.sessionId, "s1");
+  assert.equal(rec.taskId, null);               // no external task id was supplied: null, not made up
+  assert.equal(rec.taskOutcome, null);          // Harbor verifier result is not visible to the extension
+  assert.ok(Number.isFinite(rec.latencyMs) && rec.latencyMs >= 0);
+  assert.equal(rec.actualUsage.cacheRead, 300);
+});
