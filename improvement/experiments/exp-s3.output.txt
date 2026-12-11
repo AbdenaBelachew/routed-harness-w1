@@ -1,0 +1,8 @@
+old names extracted cacheRead = 17300 cacheWrite = 0 hitRate = 0.9351351351351351
+renamed    extracted cacheRead = null cacheWrite = null hitRate = 0
+{
+  trueCost: 0.02079,
+  meterIfCachedTokensDropped: 0.0156,
+  meterIfCachedBilledAsFreshInput: 0.0675
+}
+receipt actual: {"input":12000,"cacheRead":null,"hit":0,"callsMissingUsage":0}

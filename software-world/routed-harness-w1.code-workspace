@@ -1,0 +1,17 @@
+{
+	"folders": [
+		{
+			"name": "routed-harness-w1",
+			"path": ".."
+		},
+		{
+			"name": "simhours-scenario-author",
+			"path": "../../simhours-scenario-author"
+		},
+		{
+			"name": "simhours-world-author",
+			"path": "../../simhours-world-author"
+		}
+	],
+	"settings": {}
+}

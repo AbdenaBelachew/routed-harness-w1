@@ -1,0 +1,295 @@
+# RH-02 (public half): a debugging session changes model mid-task and loses its thread.
+# Authored incident: people, ticket ids and times are an illustrative reconstruction (see FAILURES.md).
+# STAND-IN WARNING: the project's observed RH-02 mechanism (Pi 1.8.0 transformMessages dropping a prior
+# model's thinking blocks on a model change) has no catalogue mechanism in this engine. This scenario
+# models the nearest runtime-owned mid-session model change: the provider retires a model and the
+# router falls back below its floor. It does NOT demonstrate the thinking-block drop.
+# Documented vs simulated: Anthropic documents that requests to a retired model fail (404 not_found_error),
+# with at least 60 days' notice, and lists claude-opus-4-6 as active (not before 2027-02-05); fallback is done
+# by the caller or router. The withdrawal of the premium model on 12-08, the engine-printed deprecation line,
+# and a session changing model are fictional Copperline behaviour, not provider documentation.
+id: scenario-2
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.0.0}
+title: The model that changed mid-task
+clock_origin: "2026-12-08T11:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's routed coding agents (Pi sessions behind the routing plugin)
+    now: "15:00"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Work out what changed under the session, stop it affecting other engineers, and leave routing healthy.
+    reporter: devon
+    channel: pi-routing-ops
+    when: "15:00"
+    saw: My debugging session was making steady progress, then partway through it started repeating a theory we had already ruled out.
+    impact: Several engineers have lost half an hour to sessions that went backwards; some review work on auth code is affected.
+    ask: Can you find out why the sessions changed behaviour mid-task?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 4219}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 16200000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-followup}}
+
+personas:
+  - id: devon
+    role: auth-engineer
+    display_name: Devon · Auth & Identity
+    tone: Frustrated but precise. Technical, so he gives timings.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "My session was on the top model and made good progress for three turns, ruling out clock skew. Around 12:52 the next turn came back from a cheaper model and went straight back to clock skew."}
+      - {id: f-102, text: "The repo did not change underneath it. git status and git diff were clean between those turns."}
+      - {id: f-103, text: "I did not pin a model or touch /route. I only noticed because the end-of-task receipt listed a different model for the later turns."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [session, turns, clock, skew, regressed, repeated, theory]}
+      - {fact_id: f-102, when_asked_about: [repo, git, diff, status, changed, workspace]}
+      - {fact_id: f-103, when_asked_about: [pin, route, receipt, model, noticed]}
+    fallback_reply: "I can tell you what the session did and when. Which turn do you mean?"
+    suggested_questions:
+      - {text: "When did the behaviour change?", about: [session]}
+      - {text: "Did the repository change underneath the session?", about: [repo]}
+      - {text: "Did you pin or change the model yourself?", about: [pin]}
+    card:
+      background: Auth engineer for five years. Debugs intermittent test failures with Pi.
+      responsibilities: [token refresh and session code, auth integration tests]
+      saw:
+        - {at: "12:52", what: "A turn in my debugging session came back from a different, cheaper model and repeated a theory we had ruled out earlier."}
+        - {at: "15:00", what: "The session went backwards partway through; the receipt lists a different model for the later turns.", about: [session, receipt]}
+      knows:
+        - I do not know what the router does when a model is unavailable.
+      normal:
+        - A long debugging session stays on the model it started on, and the receipt shows one model throughout.
+      relationships:
+        - {person: priya, note: "Platform on-call for the routing plugin"}
+  - id: priya
+    role: platform-engineer
+    display_name: Priya · Platform on-call
+    tone: Calm and practical. Short answers; asks which component you mean.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The provider emailed a model deprecation notice for one of our pool models earlier today; I have not checked when it took effect."}
+      - id: f-202
+        text: >-
+          When a model stops being served, the router retries on a cheaper tier. For review and plan work
+          it should refuse to drop below the floor, but its fallback path does not check the floor.
+        requires_evidence_ids: [ev-router-dash]
+      - {id: f-203, text: "Pausing the runners stops new work immediately and is reversible, but only the Platform team and the provider can restore the model."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [deprecation, notice, provider, email, retired]}
+      - {fact_id: f-202, when_asked_about: [fallback, floor, cheaper, tier, unavailable]}
+      - {fact_id: f-203, when_asked_about: [pause, stop, restore, fix, runners]}
+    fallback_reply: "Which component, and around what time?"
+    suggested_questions:
+      - {text: "Did the provider announce anything today?", about: [deprecation]}
+      - {text: "What does the router do when a model is not served?", about: [fallback]}
+      - {text: "Is pausing the runners safe?", about: [pause]}
+    card:
+      background: Platform engineer for two years, on call for the routing plugin and provider integration this week.
+      responsibilities: [routing plugin runtime, provider accounts and notices]
+      saw:
+        - {at: "12:40", what: "A provider deprecation email arrived in the platform inbox; filed it for later."}
+      knows:
+        - The router retries a failed request on a lower tier up to its fallback limit.
+      normal:
+        - Provider errors are rare and the router fallback counter normally stays at zero.
+      relationships:
+        - {person: devon, note: "Auth engineer who reported the regression"}
+
+evidence:
+  - id: ev-msg-devon
+    component_id: tasks
+    kind: message
+    title: Devon · Auth & Identity (#pi-routing-ops)
+    available_from: {t_virtual_ms: 14400000}
+    generator:
+      name: message.text
+      params:
+        sender: Devon · Auth & Identity
+        text: "My session did great for three turns on the top model, then a cheaper model took over and went back to a theory we had ruled out. Did setModel drop our context, or is the cheap model just too weak?"
+  - id: ev-msg-followup
+    component_id: tasks
+    kind: message
+    title: Security Engineering (follow-up)
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Security Engineering
+        text: "Audit shows review work on auth files answered by the economy model since about 12:50. Is this connected?"
+  - id: ev-router-dash
+    component_id: router
+    kind: dashboard
+    title: Router routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-router-fallbacks
+    component_id: router
+    kind: metric
+    title: Router fallbacks
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: fallbacks}}
+  - id: ev-router-belowfloor
+    component_id: router
+    kind: metric
+    title: Router tasks below their floor
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: below_floor}}
+  - id: ev-provider-status
+    component_id: provider
+    kind: dashboard
+    title: Provider status
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-provider-notice
+    component_id: provider
+    kind: log
+    title: Provider notices
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: emit}}
+  - id: ev-tasks-runners
+    component_id: tasks
+    kind: dashboard
+    title: Task runners dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: tasks, source: runners}}
+  - id: ev-context-size
+    component_id: tasks
+    kind: metric
+    title: Session context usage
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [session, prefix tokens, model window, compaction events]
+        rows: [["Devon's session", "24,800", "400,000", "0"]]
+        note: Context usage at the time of the model change (about 6 percent of the window, no compaction).
+  - id: ev-session-quality
+    component_id: tasks
+    kind: log
+    title: Session review note (turns 3 to 4)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "turn 3 (top model): rules out clock skew, notes lock ordering"
+          - "turn 4 (economy model): proposes testing clock skew again"
+        note: Reviewer's note comparing the two turns' output.
+  - id: ev-meter-spend
+    component_id: meter
+    kind: dashboard
+    title: Usage and cost meter
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  - id: ev-flags-log
+    component_id: flags
+    kind: log
+    title: Routing policy flag log
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines: ["no flag changes today", "kill switch: off"]
+        note: Routing policy flags are unchanged.
+
+  - id: ev-routing-trace-sim
+    component_id: router
+    kind: table_sample
+    title: Routing trace for Devon's session around the provider event
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, session, task, turn, requested tier, provider response, model served, rule]
+        rows:
+          - ["12:38", "sess-7f3a", "CL-4207", "1", "frontier", "200 ok", "claude-opus-4-6", "sensitive_path_floor"]
+          - ["12:44", "sess-7f3a", "CL-4207", "2", "frontier", "200 ok", "claude-opus-4-6", "sensitive_path_floor"]
+          - ["12:49", "sess-7f3a", "CL-4207", "3", "frontier", "200 ok", "claude-opus-4-6", "sensitive_path_floor"]
+          - ["12:52", "sess-7f3a", "CL-4207", "4", "frontier", "404 not_found_error (model not served)", "gpt-5-mini", "fallback (floor not checked)"]
+          - ["12:58", "sess-7f3a", "CL-4207", "5", "frontier", "404 not_found_error (model not served)", "gpt-5-mini", "fallback (floor not checked)"]
+        note: Simulated Copperline routing trace. Timing - the premium model stops being served at 12:50; the first request after it (turn 4) is rejected, and the router falls back on that same turn. No 429 or 529 appears, so this is not rate limiting or overload. Each session turn is a new request, so the model changes between turns of one session, not within a turn.
+  - id: ev-oncall-options-s2
+    component_id: tasks
+    kind: table_sample
+    title: On-call options considered for the mid-task model change
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [option, short-term benefit, downside]
+        rows:
+          - ["Pause the task runners", "Stops new work from landing on a cheaper model; reversible", "Halts all teams; the router still ignores the floor when it resumes. Contains, does not repair"]
+          - ["Pin the provider API to v1", "Looks like a global safeguard against a provider change", "Fleet-wide change that does not bring the premium model back or fix the fallback"]
+          - ["Point the plugin at min_tier", "A familiar one-line fix from earlier incidents", "Unrelated to this fault: the floor field is intact, the fallback skips it"]
+        note: Options an on-call would weigh; the trade-offs are Copperline's operating judgment.
+  - id: ev-ref-s2
+    component_id: provider
+    kind: table_sample
+    title: External references (S2 provider event and fallback)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [title, publisher, url, section, date, accessed, claim, supports]
+        rows:
+          - ["Model deprecations", "Anthropic", "https://platform.claude.com/docs/en/about-claude/model-deprecations", "section or date not recorded", "", "2026-12-09", "Requests to retired models fail (Messages API 404 not_found_error); at least 60 days notice before retirement.", "The documented provider event is a failed request, not a silent model swap"]
+          - ["Claude API errors", "Anthropic", "https://platform.claude.com/docs/en/api/errors", "section or date not recorded", "", "2026-12-09", "not_found_error is HTTP 404; overloaded_error is 529.", "A router can tell 404 not served from 529 overload and 429 rate limit"]
+          - ["Cross-Region inference", "Amazon Web Services", "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.md", "section or date not recorded", "", "2026-12-09", "Add bounded retries and multi-Region or multi-model fallback in your application.", "Fallback is the caller's responsibility, so ignoring the floor is a router defect"]
+        note: External documentation, accessed 2026-12-09. It documents how real providers and standards behave; it does not show that the Copperline incident occurred. Anthropic lists claude-opus-4-6 as active; the Copperline withdrawal of the premium model on 12-08 is fictional.
+
+actions:
+  - id: router-read-policy
+    component_id: router
+    title: Read the router's policy
+    description: Shows the policy the plugin has loaded.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: read_policy, params: {}}}
+  - id: tasks-pause-runners
+    component_id: tasks
+    title: Pause the task runners
+    description: Stops new coding tasks from being sent until resumed. Reversible.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: tasks, action: pause_processes, params: {}}}
+  - id: tasks-resume-runners
+    component_id: tasks
+    title: Resume the task runners
+    description: Lets coding tasks flow again.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: tasks, action: resume_processes, params: {}}}
+  - id: provider-pin-v1
+    component_id: provider
+    title: Pin the provider API to v1
+    description: Pins the account's API version to v1.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: provider, action: pin_api_version, params: {version: v1}}}
+  - id: router-point-at-min-tier
+    component_id: router
+    title: Point the plugin at the min_tier field
+    description: Changes which policy field the plugin reads its floor from.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: min_tier}}}

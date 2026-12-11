@@ -1,0 +1,3 @@
+A current key  sensitiveMinimumTier=frontier -> {"action":"switch","model":"claude-opus-4-6","rule":"sensitive_path_floor","sensitive":true,"floor":"frontier","requiredTier":"frontier"}
+B key renamed to minTier (reader unchanged) -> {"action":"stay","model":"gpt-5-mini","rule":"already_on_candidate","sensitive":true,"requiredTier":"economy"}
+C reader re-pointed (alias restored)         -> {"action":"switch","model":"claude-opus-4-6","rule":"sensitive_path_floor","sensitive":true,"floor":"frontier","requiredTier":"frontier"}

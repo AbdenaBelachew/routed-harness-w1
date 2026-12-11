@@ -1,0 +1,55 @@
+# Copperline Routed Harness: software world (v2) for the Week 1 interim, "A World Where Routing Fails".
+# Built from the official template templates/world-v2-software.yaml: the same five software/*
+# components, the same ports and connectors, plus one builtin message_log unit (the JSONL decision
+# trace) which is what the has_observability check looks for.
+# A world holds no fault; the three scenarios layer faults on top of it.
+# Model names and prices (minor units = US cents per million input tokens) come from POLICY.md
+# (Pi 1.8.0 catalog, re-checked against provider price pages on 2026-12-09).
+id: software/copperline-routing
+version: 1.0.0
+domain: software
+title: Copperline Routed Harness
+description: |
+  Copperline is a Toronto payments company whose ~220 engineers run the Pi coding agent. A coding
+  task goes from the task runner to the routing plugin (the model router), which asks an LLM
+  provider for each turn. A policy keeps sensitive review and planning work on the top model
+  tier. The usage meter tracks token spend and cache usage, every routing decision is written to
+  a JSONL decision trace, and on-call reads that trace together with the end-of-task receipt.
+  The model pool spans two providers (OpenAI and Anthropic) with a 20x input price spread.
+components:
+  - id: tasks
+    use: software/task-runner@1.0.0
+    title: Coding tasks (Pi sessions)
+  - id: router
+    use: software/model-router@1.0.0
+    title: Routing plugin (routed-harness)
+    props:
+      economy_model: gpt-5-mini
+      standard_model: claude-sonnet-4-6
+      premium_model: claude-opus-4-6
+  - id: provider
+    use: software/llm-provider@1.0.0
+    title: LLM providers (OpenAI and Anthropic)
+    props:
+      economy_model: gpt-5-mini
+      standard_model: claude-sonnet-4-6
+      premium_model: claude-opus-4-6
+      economy_price: 25
+      standard_price: 300
+      premium_price: 500
+  - id: meter
+    use: software/usage-meter@1.0.0
+    title: Usage and cost meter
+  - id: flags
+    use: software/feature-flag-service@1.0.0
+    title: Routing policy flags
+  - id: decision-trace
+    use: builtin/message_log@1
+    title: Routing decision trace (JSONL)
+    props: {partitions: 1, rate_per_min: 120, retention_hours: 24}
+connectors:
+  - {id: tasks-to-router, from: tasks.tasks_out, to: router.tasks_in, kind: query}
+  - {id: router-to-provider, from: router.requests_out, to: provider.requests_in, kind: query}
+  - {id: provider-to-router, from: provider.responses_out, to: router.responses_in, kind: query}
+  - {id: router-to-tasks, from: router.results_out, to: tasks.results_in, kind: query}
+  - {id: provider-usage, from: provider.usage_out, to: meter.usage_in, kind: stream}

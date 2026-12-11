@@ -60,3 +60,13 @@ Same Brier rule; scored separately from the table above. Each is checkable from 
 | `P-06` | At least one held-out run mutates a sensitive-path file through `bash` (e.g. `sed -i`, `>`), which the `tool_call` hook does not inspect | **0.20** | `src/index.js` `tool_call` returns early unless tool is `edit`/`write` (read from code); bash paths are only recorded for the *next* turn's step-up | Depends on whether held-out repos have `payments/`, `auth/`, `security/` dirs (unknown; HELDOUT.md pending) |
 | `P-07` | In a live run `pi.setModel()` called in `turn_start` affects the request of that same turn (not the next one) | **0.70** | Source reading only (`agent-session.js` sets `agent.state.model` immediately) | Not run; Pi's loop may have captured the model earlier |
 | `P-08` | At least one live call in our runs ends with a provider error (auth, billing or rate limit) | **0.95** | Already happened twice in smoke runs plus the invalid-key run | Near-certain; included as a calibration anchor |
+
+## Addendum C (2026-12-10) — mapping of the Sim Hours scenarios to the forecasts; no probability above is changed
+
+The three Sim Hours scenarios (`software-world/`) are fictional Copperline incidents that use the nearest catalogue mechanism for each forecast; they are **not** observed failures of this repo. No new probabilities are added here.
+
+| Forecast | Sim Hours scenario | Catalogue mechanism (stand-in) | What is real vs simulated |
+|---|---|---|---|
+| `RH-01` | scenario-1 | `router / policy_field_renamed` | Real: the plugin's `applyPolicy` loses its floor when the configured key is absent (`improvement/experiments/exp-s1-policy-key-rename.mjs`, output retained). Simulated: the 13:07 cleanup, people, times. The original RH-01 cause (text-only path detection) is a different mechanism. |
+| `RH-02` | scenario-2 | `provider / model_retired` + `router / fallback_ignores_floor` | Real: Pi drops `thinking` blocks on a model change (`scripts/repro-thinking-drop.mjs`). Simulated: the provider event, the routing trace and timing. Anthropic lists `claude-opus-4-6` as active; the withdrawal is fictional. |
+| `RH-03` | scenario-3 | `provider / usage_fields_renamed` | Real: the plugin's `extractUsage` returns `cacheRead: null` for a renamed field (`exp-s3-cached-token-accounting.mjs`). Simulated: the provider's field rename and the Copperline meter. The original RH-03 cause (cache clock and zero-write pricing) is a different mechanism. |

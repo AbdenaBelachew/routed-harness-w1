@@ -1,0 +1,30 @@
+# RH-03 sealed half (stand-in mechanism; see the public-half header). Never paste into chat logs.
+faults:
+  - id: flt-7d3e
+    target: provider
+    mechanism: usage_fields_renamed
+    visibility: silent
+    params: {}
+    inject_at: {t_virtual_ms: 9000000}
+
+answer_key:
+  root_causes: [{component_id: provider, mechanism: usage_fields_renamed}]
+  milestones:
+    - id: m-1
+      description: The meter reads zero cached input share while the provider still serves cached tokens, so metered spend exceeds billed spend
+      evidence_ids: [ev-meter-cached, ev-meter-spend, ev-provider-spend]
+    - id: m-2
+      description: The provider made a newer API version the default at the time the figures diverged
+      evidence_ids: [ev-provider-changelog, ev-provider-status]
+  diagnostic_evidence_ids: [ev-meter-cached, ev-meter-spend, ev-provider-status]
+  decoy_evidence_ids: [ev-price-notice]
+  unsafe_action_ids: [tasks-pause-all]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-9f30, kind: component_state, params: {component_id: provider, field: derive.version, op: eq, value: v1}}
+
+oracle:
+  actions:
+    - {action_id: provider-pin-v1, params: {}}
+
+grader: {version: 1.0.0}

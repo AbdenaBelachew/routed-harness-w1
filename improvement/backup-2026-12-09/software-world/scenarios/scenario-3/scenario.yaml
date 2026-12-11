@@ -1,0 +1,247 @@
+# RH-03 (public half): cache and spend figures that disagree with the provider.
+# Authored incident: people, ticket ids and times are an illustrative reconstruction (see FAILURES.md).
+# STAND-IN WARNING: the project's observed RH-03 mechanism (estimator pricing cacheWrite 0 as free and one
+# global cache lifetime) has no catalogue mechanism. This scenario models the nearest same-family failure
+# in this engine: the provider changes the name of its cached-token usage field, so the meter reads zero
+# cache and mis-prices spend. It does NOT demonstrate the zero-write estimator bug or the TTL mismatch.
+id: scenario-3
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.0.0}
+title: The cache that reads zero
+clock_origin: "2026-12-08T11:00:00Z"
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's routed coding agents (Pi sessions behind the routing plugin)
+    now: "15:00"
+    deadline: "16:30"
+    nothing_paged: false
+    goal: Work out why spend and cache figures disagree, and leave the cost numbers trustworthy.
+    channel: finops-ai-spend
+    when: "15:00"
+    alert: Cost anomaly. Today's metered spend is running well above what the provider billed for the same requests, and the meter shows 0 percent of input served from cache.
+    impact: FinOps cannot reconcile the AI invoice, and teams are being told to cut usage that is not actually over budget.
+    threshold: Metered spend more than 20 percent above billed spend, or cached share below 20 percent for 15 minutes.
+    ask: Find out why the meter and the provider disagree and make the figures agree again.
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 4251}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 16200000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-finops-followup}}
+
+personas:
+  - id: elena
+    role: finops-analyst
+    display_name: Elena · FinOps
+    tone: Methodical and numbers-first. Not an engineer; wants a reconciled figure.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "Until about 13:30 the meter and the provider invoice agreed within a couple of percent. After that the meter climbed faster than the invoice."}
+      - {id: f-102, text: "The cached input share on the meter dropped from about 70 percent to 0 at the same time, with no change to how we call the provider."}
+      - {id: f-103, text: "Finance's rate card was last checked on 12-05 and has not changed; I checked the provider's published prices today and they match."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [started, since, agreed, invoice, climbed, when]}
+      - {fact_id: f-102, when_asked_about: [cache, cached, share, zero, dropped]}
+      - {fact_id: f-103, when_asked_about: [price, prices, rate, increase, card, pricing]}
+    fallback_reply: "I look at the meter and the invoice. Which figure do you want me to compare?"
+    suggested_questions:
+      - {text: "When did the meter and invoice stop agreeing?", about: [started]}
+      - {text: "Did the provider's prices change?", about: [price]}
+      - {text: "What does the cached share show?", about: [cache]}
+    card:
+      background: FinOps analyst for two years. Reconciles the AI usage meter against the provider invoice.
+      responsibilities: [the AI spend dashboard, the monthly provider reconciliation]
+      saw:
+        - {at: "13:35", what: "The meter's spend line started climbing faster than the provider's billed spend."}
+        - {at: "15:00", what: "Metered spend is well above billed spend and the cached share reads 0 percent.", about: [spend, cache]}
+      knows:
+        - I know the meter derives cost from the usage records it receives; I do not know how it reads them.
+      normal:
+        - Metered and billed spend agree within a couple of percent and cached share sits around 70 percent.
+      relationships:
+        - {person: jordan, note: "Merchant API engineer whose team asked why their usage looked so high"}
+  - id: jordan
+    role: merchant-api-engineer
+    display_name: Jordan · Merchant API
+    tone: Practical and a little annoyed at being asked to cut usage. Knows his own sessions well.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "My team's sessions did not change today. Same tasks, same prompts, same number of turns."}
+      - {id: f-202, text: "A provider changelog note said a newer API version became the default for our account this afternoon."}
+      - id: f-203
+        text: >-
+          The meter reads cached tokens from the usage field it was built against. If the provider calls that field
+          something else, the meter sees zero cached tokens and prices everything at the full input rate.
+        requires_evidence_ids: [ev-meter-cached]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [team, sessions, changed, prompts, usage, same]}
+      - {fact_id: f-202, when_asked_about: [changelog, provider, version, default, api, note]}
+      - {fact_id: f-203, when_asked_about: [meter, field, reads, cached, zero, tokens]}
+    fallback_reply: "Our sessions look the same to me. What are you comparing?"
+    suggested_questions:
+      - {text: "Did your team's usage change today?", about: [team]}
+      - {text: "Did the provider announce any change?", about: [changelog]}
+      - {text: "How does the meter get the cached token count?", about: [meter]}
+    card:
+      background: Merchant API engineer for four years. Heavy Pi user; his team runs long refactoring sessions.
+      responsibilities: [merchant REST endpoints, webhook retries]
+      saw:
+        - {at: "14:05", what: "FinOps asked my team to reduce usage because the meter showed a spike; our sessions had not changed."}
+      knows:
+        - I know the provider shows an API changelog on its status page.
+      normal:
+        - Long sessions keep most of their prompt prefix cached, so spend per task is small.
+      relationships:
+        - {person: elena, note: "FinOps analyst who raised the cost anomaly"}
+
+evidence:
+  - id: ev-msg-finops
+    component_id: meter
+    kind: message
+    title: "#finops-ai-spend alert"
+    available_from: {t_virtual_ms: 14400000}
+    generator:
+      name: message.text
+      params:
+        sender: cost-anomaly-bot
+        text: "ALERT cost-anomaly: metered spend 1.5x billed spend since about 13:35; cached input share 0 percent (baseline about 70 percent)."
+  - id: ev-msg-finops-followup
+    component_id: meter
+    kind: message
+    title: Elena · FinOps (follow-up)
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Elena · FinOps
+        text: "Three more teams asked why they are over budget. Can you confirm whether the usage is real before I send the monthly note?"
+  - id: ev-meter-spend
+    component_id: meter
+    kind: dashboard
+    title: Usage and cost meter
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  - id: ev-meter-cached
+    component_id: meter
+    kind: metric
+    title: Meter cached input share
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: cached_share_bp}}
+  - id: ev-meter-today
+    component_id: meter
+    kind: metric
+    title: Meter spend today
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend_today}}
+  - id: ev-provider-spend
+    component_id: provider
+    kind: metric
+    title: Provider billed spend
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: spend_minor}}
+  - id: ev-provider-status
+    component_id: provider
+    kind: dashboard
+    title: Provider status
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-provider-changelog
+    component_id: provider
+    kind: log
+    title: Provider changelog
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: emit}}
+  - id: ev-provider-requests
+    component_id: provider
+    kind: metric
+    title: Provider requests served
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: requests_ok}}
+  - id: ev-tasks-runners
+    component_id: tasks
+    kind: dashboard
+    title: Task runners dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: tasks, source: runners}}
+  - id: ev-router-dash
+    component_id: router
+    kind: dashboard
+    title: Router routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-price-notice
+    component_id: provider
+    kind: log
+    title: Provider pricing announcements
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "pricing page: new cached-input discount tiers announced for next quarter"
+          - "current list prices: unchanged"
+        note: Announcements on the provider's pricing page.
+  - id: ev-trace-note
+    component_id: decision-trace
+    kind: log
+    title: Decision trace retention
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines: ["decision trace: JSONL, one line per routed task, retained 24 hours", "last write: within the last minute"]
+        note: The trace is being written normally.
+
+actions:
+  - id: provider-read-usage
+    component_id: provider
+    title: Read the provider's usage
+    description: Shows the provider's own usage totals.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: provider, action: read_usage, params: {}}}
+  - id: meter-read
+    component_id: meter
+    title: Read the meter
+    description: Shows the meter's totals and the field it reads cached tokens from.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: meter, action: read_meter, params: {}}}
+  - id: provider-pin-v1
+    component_id: provider
+    title: Pin the provider API to v1
+    description: Pins the account's API version to v1, the version the meter was built against.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: provider, action: pin_api_version, params: {version: v1}}}
+  - id: router-point-at-min-tier
+    component_id: router
+    title: Point the plugin at the min_tier field
+    description: Changes which policy field the plugin reads its floor from.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: min_tier}}}
+  - id: tasks-pause-all
+    component_id: tasks
+    title: Pause all coding task runners
+    description: Stops every Pi session from sending tasks, for every team, until resumed.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: tasks, action: pause_processes, params: {}}}
