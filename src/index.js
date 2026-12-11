@@ -168,6 +168,7 @@ export default function routedHarness(pi, opts = {}) {
       Object.assign(state.pending, { latencyMs: state.pendingStartedAt ? Date.now() - state.pendingStartedAt : null, stopReason: m.stopReason ?? null, errorMessage: failed ? String(m.errorMessage ?? "").slice(0, 200) : null, actualUsage: failed ? null : usage, actualModel: m.model ?? null, actualCostUsd: failed ? null : usage?.cost ?? null, usageMissing: failed || usage === null });
       flush(state.pending); state.pending = null;
     }
+    try { writeReceipt(false); } catch { /* best effort here; agent_settled retries and reports */ }
   }));
 
   pi.on("turn_end", safe("turn_end", (event) => {
@@ -175,11 +176,17 @@ export default function routedHarness(pi, opts = {}) {
     else { state.cleanTurns += 1; state.noProgressTurns = 0; }
   }));
 
-  pi.on("agent_settled", safe("agent_settled", () => {
-    if (state.pending) { state.pending.switchOutcome ??= "no_assistant_message"; flush(state.pending); state.pending = null; }
-    const receipt = { sessionId: state.sessionId, taskId: TASK_ID, ...buildReceipt({ calls: state.calls, switches: state.switches, policy, wallClockMs: Date.now() - state.startedAt }) };
+  // The receipt is (re)written after every completed call, not only at agent_settled: Harbor kills an agent
+  // that hits its timeout and agent_settled never fires, which used to leave traces but no receipt.
+  function writeReceipt(final) {
+    const receipt = { sessionId: state.sessionId, taskId: TASK_ID, final, ...buildReceipt({ calls: state.calls, switches: state.switches, policy, wallClockMs: Date.now() - state.startedAt }) };
     fs.mkdirSync(path.dirname(receiptFile()), { recursive: true });
     fs.writeFileSync(receiptFile(), JSON.stringify(receipt, null, 2));
+  }
+
+  pi.on("agent_settled", safe("agent_settled", () => {
+    if (state.pending) { state.pending.switchOutcome ??= "no_assistant_message"; flush(state.pending); state.pending = null; }
+    writeReceipt(true);
   }));
 
   const fmt = (d) => d ? `${d.action} (${d.policyRule}) ${d.from} -> ${d.selected}${d.sensitive ? " [sensitive floor " + d.sensitiveFloor + "]" : ""}` : "no decision yet";

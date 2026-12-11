@@ -10,7 +10,9 @@
       "env": {
         "ROUTER_POLICY": "policy/policy.free.json",
         "ROUTER_TRACE_OUT": "/out",
-        "ROUTER_TRACE_LABEL": "harbor-smoke"
+        "ROUTER_TRACE_LABEL": "harbor-smoke",
+        "GEMINI_API_KEY": "${GEMINI_API_KEY}",
+        "NVIDIA_API_KEY": "${NVIDIA_API_KEY}"
       }
     }
   ],

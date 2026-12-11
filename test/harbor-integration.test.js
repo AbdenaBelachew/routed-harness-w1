@@ -94,3 +94,21 @@ test("unwritable output dir is reported (stderr + trace flag), not silently swal
   finally { console.error = orig; }
   assert.ok(errs.some((l) => /not writable/.test(l) && /ROUTER_TRACE_OUT/.test(l)), errs.join("|"));
 });
+
+test("a receipt exists after a completed call even if agent_settled never fires (Harbor timeout kill)", async () => {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rh-"));
+  const handlers = {};
+  const pi = { on: (n, f) => { (handlers[n] ??= []).push(f); }, registerCommand() {}, setModel: async () => true };
+  const ctx = { model: mini, ui: { notify() {} }, modelRegistry: { find: () => undefined }, sessionManager: { getSessionId: () => "killed", getEntries: () => [] }, getContextUsage: () => ({ tokens: 1000 }) };
+  routedHarness(pi, { policy, engine: new RulesEngine(), outDir });
+  const emit = async (n, e = {}) => { for (const f of handlers[n] ?? []) await f(e, ctx); };
+  await emit("session_start"); await emit("turn_start");
+  await emit("message_end", { message: { role: "assistant", provider: mini.provider, model: mini.id, stopReason: "toolUse", usage: { input: 100, output: 10, cacheRead: 0, cacheWrite: 0, totalTokens: 110, cost: { total: 0.001 } } } });
+  // no agent_settled: the process is killed here
+  const f = fs.readdirSync(path.join(outDir, "runs"));
+  assert.equal(f.length, 1);
+  const r = JSON.parse(fs.readFileSync(path.join(outDir, "runs", f[0]), "utf8"));
+  assert.equal(r.llmCalls, 1); assert.equal(r.final, false);
+  await emit("agent_settled");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(outDir, "runs", f[0]), "utf8")).final, true);
+});

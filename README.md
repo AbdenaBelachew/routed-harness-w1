@@ -41,13 +41,25 @@ docker compose -f docker/compose.yaml down                          # stop/clean
 ```
 Non-root (uid 10001), read-only rootfs, all capabilities dropped, no-new-privileges, no source/home/docker-socket mounts; only `traces/` and `runs/` are writable. Pass only the one key you need via your shell environment.
 
+## Harbor integration
+
+Harbor 0.28.0's built-in Pi agent cannot load a project extension. `harbor/routed_pi.py` (`RoutedPi`, a subclass of Harbor's Pi agent) adds `--extension /opt/routed-harness/src/index.js`; the job config mounts `src`, `policy` and `package.json` read-only (never the repo root: it holds `.env`) and `traces`/`runs` writable at `/out`.
+
+1. WSL/Linux with Harbor 0.28.0 and Docker. Put `harbor/` on `PYTHONPATH`.
+2. Copy `harbor/job.example.json`, replace `<REPO>` with the Linux path (e.g. `/mnt/d/...`), set `tasks` to your task path.
+3. Export the provider keys in your shell (never in the file). The config forwards `${GEMINI_API_KEY}` / `${NVIDIA_API_KEY}` templates; Harbor does not forward keys by itself.
+4. `harbor run -c <your-config>.json -o <jobs-dir>`
+5. Output: `traces/<date>-<label>.jsonl` (decisions) and `runs/<date>-<label>-<sessionId>-receipt.json` (one per session; `final:false` if the agent was killed before it settled). Set `ROUTER_TASK_ID` in agent env to stamp a task id.
+
+Status: verified once on a local smoke task (`evidence/harbor/`): extension loaded, trace written. **Not verified:** a Harbor-run receipt, held-out tasks (IDs not supplied). Do not put smoke or tuning results in `RESULTS.md`.
+
 ## Commands in Pi
 
 `/route` (status) · `/route on` · `/route off` (stay on current model) · `/route pin <provider/model>` · `/route unpin` · `/route explain` (why, policy rule, stay-vs-switch estimate) · `/route history`.
 
 ## Tests
 
-`npm test` (73 tests in Docker; the host runner prints 74 because it also loads `test/helpers.js`) and `npm run check`. Offline repros: `node scripts/repro-thinking-drop.mjs`; `node scripts/public-view.mjs` (public/sealed leak check for `interim/world/`). `npm run docker:test` runs them in the container. Mocked-Pi tests are **not** a live Pi run.
+`npm test` (74 tests in Docker; the host runner prints 75 because it also loads `test/helpers.js`) and `npm run check`. Offline repros: `node scripts/repro-thinking-drop.mjs`; `node scripts/public-view.mjs` (public/sealed leak check for `interim/world/`). `npm run docker:test` runs them in the container. Mocked-Pi tests are **not** a live Pi run.
 
 ## Troubleshooting
 - Real Pi in the container, no keys: Pi prints "No models available"; pass exactly one key with `-e`. Under Git Bash on Windows prefix `docker run` with `MSYS_NO_PATHCONV=1`.
