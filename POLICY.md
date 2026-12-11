@@ -39,3 +39,10 @@ A model switch always starts cold on the target model (caches are per provider/m
 
 ## Change control
 Bump `version` in `policy.json` and this file together when any rule changes.
+
+## Free-route pool (policy/policy.free.json, v0.3.0-free)
+| Tier | Model | In / Out ($/M) | Basis |
+|---|---|---|---|
+| economy | nvidia / `nvidia/nemotron-3.5-lightning-30b-a3b` | 0.05 / 0.16 | **reference** OpenRouter list price (billed $0 on NVIDIA's trial endpoint); caching assumed unsupported |
+| frontier | google / `gemini-3.8-flash` | 0.75 / 3.75, cache read 0.075 | Google pricing page, 2026-12-11 (rises to 1.50 / 7.50 on 2027-01-01) |
+Spread 15× input, 23× output. Step-down is one *available* tier, so frontier -> economy is one step here. The bash guard blocks mutating shell commands that mention a sensitive path while under-tier (heuristic; see KNOWN_GAPS #13).

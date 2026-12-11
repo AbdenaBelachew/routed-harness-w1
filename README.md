@@ -5,7 +5,7 @@ A Pi extension for cache-aware model routing with a separate, readable policy.
 ## Current status
 
 Implemented (policy v0.2.0): rules + optional LLM engine (with rules fallback), independent fail-closed policy, cache-aware switch-cost estimator, JSONL decision traces, end-of-task receipt, `/route` command, hardened Docker runner. See `KNOWN_GAPS.md` for what is **not** done or verified (notably: no Harbor run, no held-out results, sub-task child execution not implemented, Admission not run).
-- **Real-Pi evidence (what is and is not shown):** Pi 1.8.0 loaded the extension in the hardened container and produced a routing decision, a JSONL trace and a receipt (`evidence/observed-repro-2026-12-08.txt`). **No model call has completed**: the one call that reached a provider returned HTTP 401 for a deliberately invalid key, and earlier smoke runs hit "no credits". Live switching, cache and cost figures are therefore not demonstrated.
+- **Real-Pi evidence (what is and is not shown):** Pi 1.8.0 loaded the extension in the hardened container and produced a routing decision, a JSONL trace and a receipt (`evidence/observed-repro-2026-12-08.txt`). Update 2026-12-11: with the free route, **real model calls completed** (NVIDIA Nemotron) with real usage, traces and receipts (`evidence/live/`). A live switch to Gemini, cache figures and live pin/routing-off are still not demonstrated (no Gemini key).
 - Pi: `@earendil-works/pi-coding-agent@1.8.0` (pinned). Harbor: `0.28.0`.
 - Models: `openai/gpt-5-mini` (economy), `anthropic/claude-sonnet-4-6` (standard), `anthropic/claude-opus-4-6` (frontier); prices in POLICY.md.
 
@@ -28,6 +28,9 @@ Set provider keys as environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY
 pi -e ./src/index.js --model anthropic/claude-sonnet-4-6        # interactive
 ROUTER_TRACE_LABEL=best pi -e ./src/index.js -p "task text"      # traces/<date>-best.jsonl, runs/<date>-best-receipt.json
 ```
+
+## Free-route policy (no credits needed)
+`policy/policy.free.json` (v0.3.0-free) pairs NVIDIA `nemotron-3.5-lightning-30b-a3b` (economy) with Google `gemini-3.8-flash` (frontier); the paid Anthropic/OpenAI models stay in the file but disabled. Select it with `ROUTER_POLICY=policy/policy.free.json`; keys `NVIDIA_API_KEY` and `GEMINI_API_KEY` are passed into the container by `docker/compose.yaml` (only if set). Prices for Nemotron are *reference* prices (the trial endpoint bills $0). Example: `MSYS_NO_PATHCONV=1 ROUTER_ENGINE=rules ROUTER_POLICY=policy/policy.free.json docker compose --env-file .env -f docker/compose.yaml run --rm routed-harness /opt/routed-harness/node_modules/.bin/pi -e /opt/routed-harness/src/index.js --no-session --provider nvidia --model nvidia/nemotron-3.5-lightning-30b-a3b -p "…"`.
 
 ## Docker
 

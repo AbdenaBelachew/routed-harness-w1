@@ -141,3 +141,22 @@ test("trace redaction strips key-shaped strings", () => {
   const r = redact({ a: "token sk-abcdefghijklmnop and Bearer abcdefghij1234" });
   assert.doesNotMatch(JSON.stringify(r), /sk-abcdef|abcdefghij1234/);
 });
+
+test("tool_call: mutating bash on a sensitive path is BLOCKED under-tier; read-only bash and other paths pass", async () => {
+  const h = harness({ model: mini });
+  const bash = (command) => h.emit("tool_call", { toolName: "bash", input: { command } });
+  assert.equal((await bash("echo -n 'draft' > /tmp/payments/ledger.txt"))?.block, true);
+  assert.equal((await bash("mkdir -p src/auth && touch src/auth/x.ts"))?.block, true);
+  assert.equal((await bash("sed -i s/a/b/ security/policy.yml"))?.block, true);
+  assert.equal((await bash("cat src/payments/ledger.ts"))?.block, undefined);
+  assert.equal((await bash("grep -rn refund src/payments/"))?.block, undefined);
+  assert.equal((await bash("echo hi > /tmp/notes.txt"))?.block, undefined);
+});
+
+test("a switched turn whose call errors is recorded as switched_then_call_failed", async () => {
+  const h = harness({ model: mini, userText: "edit payments/a.js" });
+  await h.emit("session_start"); await h.emit("turn_start");
+  await h.emit("message_end", { message: { role: "assistant", provider: "anthropic", model: "claude-opus-4-6", stopReason: "error", errorMessage: "400 missing thought_signature" } });
+  const rec = h.trace().find((r) => r.action === "switch");
+  assert.equal(rec.switchOutcome, "switched_then_call_failed"); assert.equal(rec.actualUsage, null);
+});

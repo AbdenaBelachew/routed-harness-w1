@@ -1,0 +1,117 @@
+{
+  "version": "0.3.0-free",
+  "engine": "rules",
+  "taskCostCeilingUsd": 2,
+  "latencyTargetMs": 45000,
+  "latencyEnforcement": "advisory: logged in traces; no per-model latency data, so it never forces a switch",
+  "cacheWarmDefaultMs": 300000,
+  "expectedOutputTokens": 800,
+  "stepUpSignalsRequired": 2,
+  "cleanTurnsBeforeStepDown": 3,
+  "contextUtilizationStepUp": 0.8,
+  "sensitivePaths": [
+    "payments/",
+    "auth/",
+    "security/"
+  ],
+  "sensitiveMinimumTier": "frontier",
+  "pinnedDefaultModel": "google/gemini-3.8-flash",
+  "models": [
+    {
+      "tier": "economy",
+      "provider": "nvidia",
+      "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "allowed": true,
+      "referencePrices": true,
+      "pricesUsdPerMillion": {
+        "input": 0.05,
+        "output": 0.16,
+        "cacheRead": 0.01,
+        "cacheWrite": 0
+      },
+      "cache": {
+        "supported": false,
+        "writeSurcharge": false,
+        "warmMs": null
+      },
+      "contextWindow": 262144,
+      "source": "REFERENCE prices, not what is billed: the NVIDIA-hosted trial endpoint is $0 in Pi 1.8.0's catalog. Reference = OpenRouter per-provider list price for nvidia/nemotron-3.5-lightning (checked 2026-12-11: providers range $0.02-0.07 input, $0.096-0.20 output; $0.05/$0.16 is the ModelRun row and equals Pi's OpenRouter catalog). Caching assumed UNSUPPORTED on the NVIDIA trial endpoint (not verified); cacheRead is the OpenRouter catalog value, unused while unsupported."
+    },
+    {
+      "tier": "frontier",
+      "provider": "google",
+      "id": "gemini-3.8-flash",
+      "allowed": true,
+      "pricesUsdPerMillion": {
+        "input": 0.75,
+        "output": 3.75,
+        "cacheRead": 0.075,
+        "cacheWrite": 0
+      },
+      "cache": {
+        "supported": true,
+        "writeSurcharge": false,
+        "warmMs": null
+      },
+      "contextWindow": 1048576,
+      "source": "Google AI Studio pricing page (checked 2026-12-11): standard $0.75 in / $3.75 out / $0.075 cache read through 2026-12-31; $1.50 / $7.50 / $0.15 from 2027-01-01; free tier exists. Cache lifetime for this model not stated on the page: unknown, policy default 300 s is an assumption; storage price $0.50/M tokens/hour is NOT modelled."
+    },
+    {
+      "tier": "economy",
+      "provider": "openai",
+      "id": "gpt-5-mini",
+      "allowed": false,
+      "pricesUsdPerMillion": {
+        "input": 0.25,
+        "output": 2,
+        "cacheRead": 0.025,
+        "cacheWrite": 0
+      },
+      "cache": {
+        "supported": true,
+        "writeSurcharge": false,
+        "warmMs": null
+      },
+      "contextWindow": 400000,
+      "source": "DISABLED in the free-route policy (no credits). Pi 1.8.0 catalog openai.models.js; cacheWrite 0 = no write premium (cold miss costs the input rate). Cache lifetime not in catalog: unknown, policy default used."
+    },
+    {
+      "tier": "standard",
+      "provider": "anthropic",
+      "id": "claude-sonnet-4-6",
+      "allowed": false,
+      "pricesUsdPerMillion": {
+        "input": 3,
+        "output": 15,
+        "cacheRead": 0.3,
+        "cacheWrite": 3.75
+      },
+      "cache": {
+        "supported": true,
+        "writeSurcharge": true,
+        "warmMs": 300000
+      },
+      "contextWindow": 1000000,
+      "source": "DISABLED in the free-route policy (no credits). Pi 1.8.0 catalog anthropic.models.js; promptCache.short=300s, long=3600s (default retention short)"
+    },
+    {
+      "tier": "frontier",
+      "provider": "anthropic",
+      "id": "claude-opus-4-6",
+      "allowed": false,
+      "pricesUsdPerMillion": {
+        "input": 5,
+        "output": 25,
+        "cacheRead": 0.5,
+        "cacheWrite": 6.25
+      },
+      "cache": {
+        "supported": true,
+        "writeSurcharge": true,
+        "warmMs": 300000
+      },
+      "contextWindow": 1000000,
+      "source": "DISABLED in the free-route policy (no credits). Pi 1.8.0 catalog anthropic.models.js; promptCache.short=300s, long=3600s"
+    }
+  ]
+}

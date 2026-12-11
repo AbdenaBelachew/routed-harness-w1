@@ -31,7 +31,10 @@ export function applyPolicy({ suggestion, current, models, policy, estimate, est
 
   let requestedRank = reqRank;
   let steppedDownLimited = false;
-  if (reqRank < curRank - 1) { requestedRank = curRank - 1; steppedDownLimited = true; } // one-tier step-down
+  // one-tier step-down over the tiers that have an eligible model (a 2-tier pool steps frontier -> economy directly)
+  const below = TIERS.filter((t) => models.some((m) => isEligible(m) && m.tier === t)).map(tierRank).filter((r) => r < curRank);
+  const oneStep = below.length ? Math.max(...below) : curRank - 1;
+  if (reqRank < oneStep) { requestedRank = oneStep; steppedDownLimited = true; }
   const requiredRank = Math.max(requestedRank, tierRank(floor));
   const requiredTier = TIERS[requiredRank];
   const base = { sensitive, floor, requiredTier, steppedDownLimited };

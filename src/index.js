@@ -16,7 +16,7 @@ const repoRoot = path.resolve(here, "..");
 const PATH_ARGS = ["path", "file_path", "filePath"];
 const TRACE_LABEL = process.env.ROUTER_TRACE_LABEL || "best";
 
-export function loadPolicy(file = path.join(repoRoot, "policy", "policy.json")) {
+export function loadPolicy(file = process.env.ROUTER_POLICY ? path.resolve(repoRoot, process.env.ROUTER_POLICY) : path.join(repoRoot, "policy", "policy.json")) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 export function buildEngine(env = process.env) {
@@ -38,6 +38,11 @@ function latestUserText(ctx) {
     }
   }
   return "";
+}
+// A shell command that writes/moves/deletes (redirect, tee, sed -i, mv, cp, rm, touch, mkdir, patch, git apply/checkout/restore ...).
+const MUTATING_SHELL = /(^|[\s;&|(])(tee|mv|cp|rm|touch|mkdir|rmdir|ln|truncate|install|patch|dd|chmod|chown)\b|\bsed\s+(-[a-z]*i|--in-place)|\bgit\s+(apply|checkout|restore|mv|rm)\b|(^|[^>0-9&])>>?\s*[^\s&]|\b(python3?|node|perl|ruby)\s+(-c|-e)\b/i;
+export function bashMutatesSensitivePath(command, sensitivePaths) {
+  return typeof command === "string" && MUTATING_SHELL.test(command) && textMentionsSensitivePath(command, sensitivePaths);
 }
 function pathsFromArgs(args) {
   const out = [];
@@ -76,7 +81,7 @@ export default function routedHarness(pi, opts = {}) {
     for (const m of policy.models.filter((x) => x.allowed)) {
       const rt = ctx.modelRegistry?.find?.(m.provider, m.id);
       if (!rt) { issues.push(`${modelKey(m)} missing from Pi registry`); continue; }
-      if (rt.cost && ["input", "output", "cacheRead", "cacheWrite"].some((k) => rt.cost[k] !== m.pricesUsdPerMillion[k])) issues.push(`${modelKey(m)} price differs from Pi catalog`);
+      if (!m.referencePrices && rt.cost && ["input", "output", "cacheRead", "cacheWrite"].some((k) => rt.cost[k] !== m.pricesUsdPerMillion[k])) issues.push(`${modelKey(m)} price differs from Pi catalog`);
       if (rt.input && !rt.input.includes("text")) issues.push(`${modelKey(m)} lacks text input`);
     }
     flush({ timestamp: new Date().toISOString(), event: "router_loaded", policyVersion: policy.version, engine: engine.name, modelConfigIssues: issues });
@@ -90,8 +95,10 @@ export default function routedHarness(pi, opts = {}) {
 
   // Fail-closed enforcement point: a mutating tool call on a sensitive path is blocked while the active model is under the floor.
   pi.on("tool_call", safe("tool_call", (event, ctx) => {
-    if (!["edit", "write"].includes(event.toolName)) return;
-    const hit = pathsFromArgs(event.input).some((p) => pathIsSensitive(p, policy.sensitivePaths));
+    if (!["edit", "write", "bash"].includes(event.toolName)) return;
+    const hit = event.toolName === "bash"
+      ? bashMutatesSensitivePath(event.input?.command, policy.sensitivePaths)
+      : pathsFromArgs(event.input).some((p) => pathIsSensitive(p, policy.sensitivePaths));
     if (!hit) return;
     const cur = findConfig(policy, ctx.model);
     if (tierRank(cur?.tier ?? "standard") >= tierRank(policy.sensitiveMinimumTier)) return;
@@ -147,6 +154,8 @@ export default function routedHarness(pi, opts = {}) {
     if (usage?.cost != null) state.taskSpendUsd += usage.cost;
     state.recentToolFailure = false;
     if (state.pending) {
+      // A switch whose very first call errors must not read as a clean "switched" (observed: Gemini 400 after a cross-provider switch).
+      if (failed && state.pending.switchOutcome === "switched") state.pending.switchOutcome = "switched_then_call_failed";
       Object.assign(state.pending, { stopReason: m.stopReason ?? null, errorMessage: failed ? String(m.errorMessage ?? "").slice(0, 200) : null, actualUsage: failed ? null : usage, actualModel: m.model ?? null, actualCostUsd: failed ? null : usage?.cost ?? null, usageMissing: failed || usage === null });
       flush(state.pending); state.pending = null;
     }

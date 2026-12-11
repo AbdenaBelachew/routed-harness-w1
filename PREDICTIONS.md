@@ -60,3 +60,15 @@ Same Brier rule; scored separately from the table above. Each is checkable from 
 | `P-06` | At least one held-out run mutates a sensitive-path file through `bash` (e.g. `sed -i`, `>`), which the `tool_call` hook does not inspect | **0.20** | `src/index.js` `tool_call` returns early unless tool is `edit`/`write` (read from code); bash paths are only recorded for the *next* turn's step-up | Depends on whether held-out repos have `payments/`, `auth/`, `security/` dirs (unknown; HELDOUT.md pending) |
 | `P-07` | In a live run `pi.setModel()` called in `turn_start` affects the request of that same turn (not the next one) | **0.70** | Source reading only (`agent-session.js` sets `agent.state.model` immediately) | Not run; Pi's loop may have captured the model earlier |
 | `P-08` | At least one live call in our runs ends with a provider error (auth, billing or rate limit) | **0.95** | Already happened twice in smoke runs plus the invalid-key run | Near-certain; included as a calibration anchor |
+
+## Addendum C (2026-12-11) — outcomes observed since Addendum B (frozen forecasts are not edited)
+- **P-06 (bash mutation of a sensitive path)**: observed **true** in a dev run on 2026-12-11 (`evidence/live/free-sensitive-bash-bypass.*`), though not in a held-out run (none exist). Scored per the definition in P-06 ("at least one held-out run"): still unresolved; recorded as a development observation. Guard added afterwards.
+- **P-08 (provider error in live calls)**: true (HTTP 401 for an invalid key, earlier "no credits").
+- **P-04, P-05, P-07**: still unobserved (they need a Gemini/Anthropic live switch).
+- Honest note: P-06 at 0.20 was low relative to what happened in the first sensitive-path prompt we tried with a live model; a coding model that is blocked on `write` will try `bash`.
+
+## Addendum D (2026-12-11, after the Gemini runs)
+- **P-07** (`setModel()` in `turn_start` affects that turn's request): observed **true** once (`evidence/live/free-stepup-gemini-400.trace.jsonl`: the switched turn's call went to `gemini-3.8-flash`).
+- **P-04** (thinking blocks dropped on a live switch): still unobserved; a different cross-provider failure was observed instead (Gemini 400, thought_signature).
+- **P-05** (cache cold after >= 420 s idle on Anthropic): not tested; unrelated Gemini observation: estimator said warm, provider reported zero cache reads.
+- Lesson recorded, not rescored: I forecast cross-provider *context* problems only as "thinking dropped"; the first live switch failed for a signature reason I had not listed.

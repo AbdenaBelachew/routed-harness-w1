@@ -97,3 +97,13 @@ Cache semantics, from the official pages: Anthropic lists a 5-minute write (1.25
 - Observation B, Procedure 2 (`transformMessages` drops thinking blocks) was re-run by `scripts/repro-thinking-drop.mjs` and confirmed (same model keeps 1, different model keeps 0).
 - Observation B, Procedure 1 (live `AgentSession` + `fauxProvider`, "`setModel()` in `turn_start` takes effect on the current turn's request") was recorded in an earlier authoring pass. **The script was not retained in the repository and has not been re-run by this audit**; it conflicts with `KNOWN_GAPS.md` #2 ("unverified"). Treat it as **unverified** until a retained script reproduces it (see `PREDICTIONS.md` P-07 at 0.70).
 - Evidence class legend used in this register: *documented* (provider/Pi docs), *observed* (we executed it and kept the output), *source-read* (read from code, not executed), *inference*, *unverified*.
+
+---
+
+## 5. Free-route model prices (2026-12-11) and live observations
+| Model | Source | Evidence |
+|---|---|---|
+| `gemini-3.8-flash` | Google AI Studio pricing page (`https://aistudio.google.com/docs/pricing`, redirected from ai.google.dev) | Standard: input $0.75, output $3.75, cache read $0.075, storage $0.50/M/hour through 2026-12-31; $1.50 / $7.50 / $0.15 from 2027-01-01; free tier "Free of charge". Cache lifetime and free-tier rate limits **not stated** on the page. |
+| `nvidia/nemotron-3.5-lightning` | OpenRouter model pages (`openrouter.ai/nvidia/nemotron-3.5-lightning`, `/models?q=…`) and Pi 1.8.0 catalog | per-provider list prices from $0.02 / $0.096 to $0.07 / $0.20 per M tokens; the policy uses $0.05 / $0.16 (ModelRun row = Pi catalog). NVIDIA's hosted trial is $0 in Pi's catalog; trial terms were **not** read; whether OpenRouter and build.nvidia.com serve the identical checkpoint is **not verified**. |
+Further live observations 2026-12-11: Gemini 3.8 Flash runs (`evidence/live/free-gemini-ok.*`, Pi-computed cost, zero cache reads) and a Nemotron -> Gemini switch rejected with HTTP 400 `thought_signature` (`evidence/live/free-stepup-gemini-400.*`; mechanism read in `pi-ai/dist/api/google-shared.js`).
+Live observations (real Pi 1.8.0 in the hardened container, NVIDIA endpoint): `evidence/live/` — ordinary decision with usage; `write` to `payments/` blocked; step-up to Gemini failed (no key); a `bash` bypass observed, then closed (class: *directly observed*).

@@ -17,9 +17,13 @@ services:
     working_dir: /work
     environment:
       ROUTER_ENGINE: ${ROUTER_ENGINE:-rules}
+      ROUTER_POLICY: ${ROUTER_POLICY:-policy/policy.json}
+      ROUTER_TRACE_LABEL: ${ROUTER_TRACE_LABEL:-best}
       ROUTER_TRACE_OUT: /out
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       # Only these two output dirs are writable; no host home, no docker socket, no source mount.
       - ../traces:/out/traces
