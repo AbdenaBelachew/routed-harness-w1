@@ -1,4 +1,13 @@
 # Results
 
 PENDING — no A, B, or Best held-out runs have been executed.
-This file must contain only the shared held-out task IDs and measured run outputs.
+
+## Shared held-out task IDs
+
+1. `nesquena__hermes-webui-330_interface`
+2. `pyinfra-dev__pyinfra-1679_interface`
+3. `copier-org__copier-2646`
+4. `olofk__fusesoc-776_interface`
+5. `sigma67__ytmusicapi-909_interface`
+
+No measured held-out outputs are available yet. Do not substitute local smoke tests or tuning runs for held-out results.

@@ -54,7 +54,8 @@
         "warmMs": null
       },
       "contextWindow": 1048576,
-      "source": "Google AI Studio pricing page (checked 2026-12-11): standard $0.75 in / $3.75 out / $0.075 cache read through 2026-12-31; $1.50 / $7.50 / $0.15 from 2027-01-01; free tier exists. Cache lifetime for this model not stated on the page: unknown, policy default 300 s is an assumption; storage price $0.50/M tokens/hour is NOT modelled."
+      "source": "Google AI Studio pricing page (checked 2026-12-11): standard $0.75 in / $3.75 out / $0.075 cache read through 2026-12-31; $1.50 / $7.50 / $0.15 from 2027-01-01; free tier exists. Cache lifetime for this model not stated on the page: unknown, policy default 300 s is an assumption; storage price $0.50/M tokens/hour is NOT modelled.",
+      "referencePrices": true
     },
     {
       "tier": "economy",
