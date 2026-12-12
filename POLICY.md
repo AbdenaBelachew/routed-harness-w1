@@ -1,4 +1,4 @@
-# Routing Policy — base policy v0.2.1 and free-route policy v0.3.1-free
+# Routing Policy — base policy v0.2.2 and free-route policy v0.3.2-free
 
 Human-readable contract for `policy/policy.json` (versions must match). Engine code advises; **policy code has final authority** (`src/policy.js`).
 
@@ -25,7 +25,11 @@ Frontier/economy = 20× input, 12.5× output (requirement: ≥3×). Re-check wit
 `taskCostCeilingUsd` (2.00) is checked against actual reported spend plus the estimated switch cost. Ordinary switches stop at the ceiling; mandatory floor switches are blocked rather than downgraded.
 
 ## Latency target
-`latencyTargetMs` is **advisory**: Pi exposes no per-model latency forecast, so it never forces or blocks a switch. Observed latency is a result metric, not a policy input.
+`latencyTargetMs` (45 000 ms) is **enforced** when `latencyEnforcement` is `"enforced"` (policy v0.2.2 / v0.3.2-free). The input is the session's own measured latency per model (successful calls only; `state.latencyByModel`, passed to the policy as `observedLatencyMs`). Pi exposes no latency forecast, so a model that has not been measured yet is **unknown: neither compliant nor breaching**. Rules, in `src/policy.js`:
+- candidate measured over target → not selected; the cheapest measured-compliant eligible model at the required tier or above is used instead (`latency_compliant_candidate`), else stay (`candidate_latency_exceeds_target`);
+- current model measured over target and a measured-compliant eligible alternative exists → switch (`latency_target_exceeded`);
+- precedence: the sensitive-path floor and the task cost ceiling both outrank latency (a slow floor model is still forced; no latency-driven switch once the ceiling is reached).
+Tests: `test/latency.test.js` (8). **Not exercised in any held-out run:** the held-out Best cells ran policy v0.3.1-free, where latency was advisory (git `afac9d2`).
 
 ## Step-up / step-down
 - Step-up needs ≥2 independent signals: tool failure, repeated edits to one file, ≥2 no-progress turns, context utilisation ≥ 0.8.
@@ -40,7 +44,7 @@ A model switch always starts cold on the target model (caches are per provider/m
 ## Change control
 Bump `version` in `policy.json` and this file together when any rule changes.
 
-## Free-route pool (policy/policy.free.json, v0.3.1-free)
+## Free-route pool (policy/policy.free.json, v0.3.2-free)
 | Tier | Model | In / Out ($/M) | Basis |
 |---|---|---|---|
 | economy | nvidia / `nvidia/nemotron-3.5-lightning-30b-a3b` | 0.05 / 0.16 | **reference** OpenRouter list price (billed $0 on NVIDIA's trial endpoint); caching assumed unsupported |

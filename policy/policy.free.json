@@ -1,9 +1,9 @@
 {
-  "version": "0.3.1-free",
+  "version": "0.3.2-free",
   "engine": "rules",
   "taskCostCeilingUsd": 2,
   "latencyTargetMs": 45000,
-  "latencyEnforcement": "advisory: logged in traces; no per-model latency data, so it never forces a switch",
+  "latencyEnforcement": "enforced",
   "cacheWarmDefaultMs": 300000,
   "expectedOutputTokens": 800,
   "stepUpSignalsRequired": 2,

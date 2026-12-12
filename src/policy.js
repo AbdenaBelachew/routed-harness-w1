@@ -22,7 +22,7 @@ export function pickCandidate(models, tier) {
  * 2) limits step-down to one tier, 3) selects exactly one candidate, 4) prices that candidate via `estimate(candidate)`,
  * 5) fails closed (action "blocked") when a mandatory floor cannot be met.
  */
-export function applyPolicy({ suggestion, current, models, policy, estimate, estimates, taskSpendUsd = 0, taskText = "", observedPaths = [], pinned = null }) {
+export function applyPolicy({ suggestion, current, models, policy, estimate, estimates, taskSpendUsd = 0, taskText = "", observedPaths = [], pinned = null, observedLatencyMs = {} }) {
   const sensitive = observedPaths.some((p) => pathIsSensitive(p, policy.sensitivePaths)) ||
     textMentionsSensitivePath(taskText, policy.sensitivePaths);
   const floor = sensitive ? policy.sensitiveMinimumTier : "economy";
@@ -57,7 +57,26 @@ export function applyPolicy({ suggestion, current, models, policy, estimate, est
   }
 
   const est = estimate ? estimate(candidate) : estimates;
+  const keyOf = (m) => `${m?.provider}/${m?.id}`;
   const same = candidate.provider === current?.provider && candidate.id === current?.id;
+  const forcedFloor = sensitive && tierRank(current?.tier ?? "standard") < tierRank(floor);
+
+  // Latency target: ENFORCED when policy.latencyEnforcement === "enforced" and latencyTargetMs is finite.
+  // Input is the session's own measured per-model latency (observedLatencyMs, ms). A model never measured is
+  // unknown: neither compliant nor breaching. The mandatory sensitive floor and the cost ceiling outrank latency.
+  const target = policy.latencyEnforcement === "enforced" && Number.isFinite(policy.latencyTargetMs) ? policy.latencyTargetMs : null;
+  if (target !== null && !forcedFloor && taskSpendUsd < policy.taskCostCeilingUsd) {
+    const lat = (m) => observedLatencyMs?.[keyOf(m)];
+    const breaches = (m) => Number.isFinite(lat(m)) && lat(m) > target;
+    const fast = models.filter(isEligible).filter((m) => tierRank(m.tier) >= requiredRank && Number.isFinite(lat(m)) && lat(m) <= target)
+      .sort((a, b) => a.pricesUsdPerMillion.input - b.pricesUsdPerMillion.input)[0];
+    const toFast = (rule, latency) => ({ action: "switch", model: fast, candidate: fast, rule, latency: { targetMs: target, ...latency }, estimates: estimate ? estimate(fast) : est, ...base });
+    if (same && breaches(current) && fast && keyOf(fast) !== keyOf(current)) return toFast("latency_target_exceeded", { observedMs: lat(current), toMs: lat(fast) });
+    if (!same && breaches(candidate)) {
+      if (fast && keyOf(fast) !== keyOf(current)) return toFast("latency_compliant_candidate", { rejectedMs: lat(candidate), toMs: lat(fast) });
+      return { action: "stay", model: current, candidate, rule: "candidate_latency_exceeds_target", latency: { targetMs: target, observedMs: lat(candidate) }, estimates: est, ...base };
+    }
+  }
   if (same) return { action: "stay", model: current, rule: "already_on_candidate", estimates: est, ...base };
 
   const forcedStepUp = sensitive && !currentMeetsFloor;

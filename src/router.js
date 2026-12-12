@@ -16,7 +16,7 @@ export function findConfig(policy, model) {
  * One routing decision. Engine advice -> policy (single candidate, priced once) -> record.
  * Pure: no Pi, no I/O. Never throws on engine failure (engine is wrapped by FallbackEngine).
  */
-export async function routeDecision({ engine, policy, currentModel, signals, prefixTokens, taskText, observedPaths, taskSpendUsd, lastCallAt, compactedSinceLastCall, pinned, now = Date.now(), signal }) {
+export async function routeDecision({ engine, policy, currentModel, signals, prefixTokens, taskText, observedPaths, taskSpendUsd, lastCallAt, compactedSinceLastCall, pinned, observedLatencyMs = {}, now = Date.now(), signal }) {
   const models = policy.models ?? [];
   const current = findConfig(policy, currentModel) ?? { provider: currentModel?.provider, id: currentModel?.id, tier: "standard", unconfigured: true, pricesUsdPerMillion: {}, cache: { supported: false } };
   const suggestion = await engine.decide({
@@ -27,7 +27,7 @@ export async function routeDecision({ engine, policy, currentModel, signals, pre
     prefixTokens, current, candidate, lastCallAt, now, defaultWarmMs: policy.cacheWarmDefaultMs,
     expectedOutputTokens: policy.expectedOutputTokens ?? 0, compactedSinceLastCall
   });
-  const decision = applyPolicy({ suggestion, current, models, policy, estimate, taskSpendUsd, taskText, observedPaths, pinned });
+  const decision = applyPolicy({ suggestion, current, models, policy, estimate, taskSpendUsd, taskText, observedPaths, pinned, observedLatencyMs });
   const est = decision.estimates ?? null;
   const record = {
     schemaVersion: 1, decisionId: randomUUID(), routingLevel: "call",
@@ -39,7 +39,7 @@ export async function routeDecision({ engine, policy, currentModel, signals, pre
     engineOutput: { targetTier: suggestion.targetTier, reason: suggestion.reason, confidence: suggestion.confidence, fallbackReason: suggestion.fallbackReason ?? null },
     recommendedTier: suggestion.targetTier, requiredTier: decision.requiredTier,
     policyRule: decision.rule, action: decision.action, sensitive: decision.sensitive, sensitiveFloor: decision.floor,
-    blockedReason: decision.reason ?? null,
+    blockedReason: decision.reason ?? null, latency: decision.latency ?? null, observedLatencyMs,
     from: modelKey(currentModel), recommended: decision.candidate ? modelKey(decision.candidate) : modelKey(decision.model), selected: modelKey(decision.model),
     estimates: decision.estimates ?? null, switchOutcome: null,
     actualUsage: null, actualModel: null, actualCostUsd: null, taskOutcome: null

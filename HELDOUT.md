@@ -10,7 +10,7 @@ The following shared task IDs were supplied by the program team. IDs are copied 
 
 ## Execution status
 
-PENDING — no held-out cell has a valid result. Launch attempts on 2026-12-12 ended in environment failures before the agent ran (3 cells, 5 attempts; Docker image fetch timeout and an IPv6 `auth.docker.io` route failure from WSL), kept in `runs/_infra-failures/`. Queue driver: `scripts/run-heldout-queue.sh`.
+INCOMPLETE — queue stopped 2026-12-12 after 6 of 15 cells were logged as run; their raw output is missing from disk (see RESULTS.md), 9 cells never ran. Held-out Best cells ran policy v0.3.1-free (latency advisory), git afac9d2. Launch attempts on 2026-12-12 ended in environment failures before the agent ran (3 cells, 5 attempts; Docker image fetch timeout and an IPv6 `auth.docker.io` route failure from WSL), kept in `runs/_infra-failures/`. Queue driver: `scripts/run-heldout-queue.sh`.
 
 Do not start held-out runs until the program team explicitly authorizes the final evaluation. Do not substitute local smoke tests or tuning runs for held-out results.
 

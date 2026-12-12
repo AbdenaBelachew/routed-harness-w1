@@ -6,7 +6,7 @@ A [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) extension 
 
 Pi runs a coding agent against one model at a time. The Routed Harness lets Pi switch between a *frontier* and an *economy* model during a session when that is worth it. It takes into account the estimated cost of losing the provider's prompt cache, and it enforces a separate, human-readable policy that decides which switches are allowed.
 
-Package `routed-harness` v0.2.0. The base policy is v0.2.1 and the free-route policy is v0.3.1-free.
+Package `routed-harness` v0.2.0. The base policy is v0.2.2 and the free-route policy is v0.3.2-free.
 
 ## 2. Architecture
 

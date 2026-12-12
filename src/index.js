@@ -66,7 +66,7 @@ export default function routedHarness(pi, opts = {}) {
 
   const state = {
     sessionId: null, enabled: true, pinned: null, lastCallAt: null, compacted: false,
-    lastDecision: null, pending: null, history: [], observedPaths: new Set(),
+    lastDecision: null, latencyByModel: {}, pending: null, history: [], observedPaths: new Set(),
     recentToolFailure: false, editCounts: new Map(), noProgressTurns: 0, cleanTurns: 0,
     taskSpendUsd: 0, startedAt: Date.now(), calls: [], switches: 0, tracing: true
   };
@@ -168,7 +168,7 @@ export default function routedHarness(pi, opts = {}) {
     const { decision, record } = await routeDecision({
       engine, policy: avail.policy, currentModel: ctx.model, signals, prefixTokens, taskText: latestUserText(ctx),
       observedPaths: [...state.observedPaths], taskSpendUsd: state.taskSpendUsd, lastCallAt: state.lastCallAt,
-      compactedSinceLastCall: state.compacted, pinned: state.pinned, signal: ctx.signal
+      compactedSinceLastCall: state.compacted, pinned: state.pinned, observedLatencyMs: { ...state.latencyByModel }, signal: ctx.signal
     });
     if (avail.unavailable.length) record.unavailableModels = avail.unavailable;
     state.lastDecision = record; state.pending = record; state.pendingStartedAt = Date.now();
@@ -199,6 +199,8 @@ export default function routedHarness(pi, opts = {}) {
       // A switch whose very first call errors must not read as a clean "switched" (observed: Gemini 400 after a cross-provider switch).
       if (failed && state.pending.switchOutcome === "switched") state.pending.switchOutcome = "switched_then_call_failed";
       Object.assign(state.pending, { latencyMs: state.pendingStartedAt ? Date.now() - state.pendingStartedAt : null, stopReason: m.stopReason ?? null, errorMessage: failed ? String(m.errorMessage ?? "").slice(0, 200) : null, actualUsage: failed ? null : usage, actualModel: m.model ?? null, actualCostUsd: failed ? null : usage?.cost ?? null, usageMissing: failed || usage === null });
+      // Measured latency of successful calls feeds the policy's enforced latencyTargetMs.
+      if (!failed && Number.isFinite(state.pending.latencyMs)) state.latencyByModel[callModel] = state.pending.latencyMs;
       flush(state.pending); state.pending = null;
     }
     try { writeReceipt(false); } catch { /* best effort here; agent_settled retries and reports */ }

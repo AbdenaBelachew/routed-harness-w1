@@ -1,4 +1,4 @@
-# Known gaps (package v0.2.0; base policy v0.2.1; free-route policy v0.3.1-free)
+# Known gaps (package v0.2.0; base policy v0.2.2; free-route policy v0.3.2-free)
 
 ## Closed since the starter
 - Real two-provider pool with catalog prices and ≥3× ratio (see POLICY.md).
@@ -20,7 +20,7 @@
 9. Harbor Pi adapter loading, extension execution, provider environment forwarding, successful switching, and final receipt writing are verified in local smoke runs. Five held-out IDs are now supplied in `HELDOUT.md`, but A/B/Best runs have not been authorized or executed.
 10. Sim Hours Import & check has not been run (interim/ADMISSION.md = PENDING).
 11. Context-window difference between models is not checked before a switch (all three configured windows ≥ 400k).
-12. Latency target is advisory only.
+12. ~~Latency target is advisory only.~~ Enforced from policy v0.2.2 / v0.3.2-free (POLICY.md, `test/latency.test.js`). Remaining limits: it reacts to *measured* latency only (an unmeasured model is unknown, so the first call to a slow model can still breach), and it was not part of the held-out Best runs (those ran v0.3.1-free).
 
 ## Added by the 2026-12-08 audit
 13. **Bash guard is a heuristic (partly mitigated 2026-12-11).** Observed live: a `nemotron` session blocked on `write` to `payments/` worked around it with `bash` (`mkdir -p` + `echo > …`). The guard now also blocks mutating shell commands (redirects, tee, mv/cp/rm/touch/mkdir, `sed -i`, `git apply/checkout/restore`, `python -c`/`node -e` …) that mention a sensitive path while the model is under-tier; re-run live and all bash attempts were blocked (`evidence/live/free-sensitive-after-bash-guard.*`). Still bypassable: a script file written elsewhere then executed, encoded commands, symlinks, or a path built at run time. It is a speed bump, not a sandbox.
