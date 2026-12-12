@@ -6,7 +6,7 @@ A [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) extension 
 
 Pi runs a coding agent against one model at a time. The Routed Harness lets Pi switch between a *frontier* and an *economy* model during a session when that is worth it. It takes into account the estimated cost of losing the provider's prompt cache, and it enforces a separate, human-readable policy that decides which switches are allowed.
 
-Package `routed-harness` v0.2.0. The base policy is v0.2.0 and the free-route policy is v0.3.0-free.
+Package `routed-harness` v0.2.0. The base policy is v0.2.1 and the free-route policy is v0.3.1-free.
 
 ## 2. Architecture
 
@@ -88,7 +88,7 @@ npm run check     # syntax check of src/
 npm run docker:test
 ```
 
-The last host run passed 100 of 100 tests. Those tests use a mocked Pi; they are **not** a live Pi run. The Docker suite has not been re-run since the last fix.
+The last host run passed 124 of 124 tests. Those tests use a mocked Pi; they are **not** a live Pi run. The Docker suite has not been re-run since the last fix.
 
 ## 9. Implementation notes
 
@@ -99,4 +99,8 @@ The last host run passed 100 of 100 tests. Those tests use a mocked Pi; they are
 
 ## 10. Limits
 
-The extension has been exercised with a mocked Pi (the test suite) and in local real-Pi and Harbor smoke runs. Those runs are integration checks only. There are no held-out results and no cache-effectiveness claims. Sub-task execution is implemented and tested with an injected runner; no live child run is recorded.
+The extension has been exercised with a mocked Pi (the test suite) and in local real-Pi and Harbor smoke runs. Those runs are integration checks only. There are no held-out results and no cache-effectiveness claims. Sub-task execution is tested with an injected runner and was run once live as a real child Pi process (`node --env-file=.env scripts/subtask-live.mjs`, `evidence/live/subtask-live.json`).
+
+## 11. Held-out evaluation
+
+`HELDOUT.md` lists the five task IDs. From WSL/Linux with Docker and Harbor 0.28.0: `bash scripts/run-heldout.sh <A|B|Best> <task-id>` runs one cell; `bash scripts/run-heldout-queue.sh` runs every cell sequentially, one attempt each. Raw Harbor output lands in `runs/<arm>/<task>/`, Best traces in `traces/`. `node scripts/results-from-receipts.mjs` builds the RESULTS table from those files only and exits non-zero while any cell is missing.

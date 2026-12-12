@@ -4,7 +4,7 @@ Task: `harbor/smoke/rh-smoke` (write one file). Agent: `routed_pi:RoutedPi` on H
 Files: `harbor-smoke-2026-12-11.trace.jsonl` (the first `router_loaded` line is from an earlier attempt of the same day that failed with "No API key found for google", before the key was passed through agent env).
 
 Observed:
-- Extension loaded from `/opt/routed-harness/src/index.js` via the `--extension` flag; policy `0.3.0-free`; `outDir=/out` writable; trace reached the host through the mount.
+- Extension loaded from `/opt/routed-harness/src/index.js` via the `--extension` flag; policy `0.3.0-free` (at that time); `outDir=/out` writable; trace reached the host through the mount.
 - Verifier reward 1.0 (file written) - but the trial ended in `AgentTimeoutError` (600 s): Gemini calls took 75-212 s each in that run.
 - Harbor-reported totals: 31,162 input tokens, 11,185 cache tokens, cost_usd 0.0245 (Pi-computed from catalog rates; free tier, not billed).
 - Gemini reported real `cacheRead` on later turns (1066, 1185, 3322, 5612 tokens). Earlier short runs reported 0 (CLAIMS C22).

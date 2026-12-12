@@ -1,6 +1,6 @@
 # Memo to Copperline's VP of Engineering
 
-**Recommendation: do not roll out automatic routing yet. Run a gated pilot, with sensitive-path work pinned to the frontier model, and decide on the held-out A/B/Best numbers.** We cannot recommend it on savings, because we have none: `RESULTS.md` is PENDING (zero held-out runs), so there is no measured saving and no measured quality difference. Anything that sounds like a saving below is a design argument, not a result.
+**Recommendation: do not roll out automatic routing yet. Run a gated pilot, with sensitive-path work pinned to the frontier model, and decide on the held-out A/B/Best numbers.** We cannot recommend it on savings, because we have none: `RESULTS.md` is PENDING (no valid held-out cell; the launch attempts failed in Docker image setup before the agent ran), so there is no measured saving and no measured quality difference. Anything that sounds like a saving below is a design argument, not a result.
 
 ## Why a pilot is reasonable
 - **The economics favour switching rarely, not often.** A switch pays a cold-cache write on the new model. In our worked case (`DESIGN.md`) a 20k-token session costs $0.030 to stay on a warm Opus versus $0.087 to move to Sonnet, and at 150k tokens $0.095 versus $0.575. The router only switches when the next call is cheaper, so expect modest savings concentrated in long idle gaps and cheap sub-tasks. Prices are configured catalog rates, not billed amounts.

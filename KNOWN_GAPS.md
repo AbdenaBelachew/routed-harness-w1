@@ -1,4 +1,4 @@
-# Known gaps (package v0.2.0; base policy v0.2.0; free-route policy v0.3.0-free)
+# Known gaps (package v0.2.0; base policy v0.2.1; free-route policy v0.3.1-free)
 
 ## Closed since the starter
 - Real two-provider pool with catalog prices and ≥3× ratio (see POLICY.md).
@@ -12,7 +12,7 @@
 1. **Live completion and switching are demonstrated only in limited smoke runs.** Real Pi provider calls completed with usage. A local Harbor smoke on 2026-12-12 completed a Gemini-to-NVIDIA switch and wrote a final receipt. This does not establish benchmark performance, repeated reliability, or behavior on held-out tasks.
 2. `pi.setModel()` at `turn_start` affected the same turn's request in observed live runs. Other lifecycle timing edge cases remain untested.
 3. Pi's `transformMessages()` drops prior-model `thinking` blocks on a model change (read from source, not experimentally observed); the plugin does not mitigate it beyond cost gating.
-4. Sub-task routing: `src/subtask.js` routes and runs a fresh-context child (spec only; parent untouched; tests with canaries). **Not yet recorded: a live child Pi run** (only an injected runner is tested), and no child-token accounting in the parent receipt.
+4. Sub-task routing: `src/subtask.js` routes and runs a fresh-context child (spec only; parent untouched; tests with canaries). A live child Pi run is recorded (`evidence/live/subtask-live.json`, CLAIMS C28; one run). Still open: no child-token accounting in the parent receipt.
 5. `agent_settled` receipt cannot see Harbor task outcome; outcome join is not implemented (`taskOutcome` is always null in traces).
 6. Pinned-model cost in the receipt re-prices actual tokens at the pinned model's rates assuming the same cache split — an estimate.
 7. Anthropic 1-hour cache (2× write) is not modelled; the plugin assumes the 5-minute default retention.
@@ -25,7 +25,7 @@
 ## Added by the 2026-12-08 audit
 13. **Bash guard is a heuristic (partly mitigated 2026-12-11).** Observed live: a `nemotron` session blocked on `write` to `payments/` worked around it with `bash` (`mkdir -p` + `echo > …`). The guard now also blocks mutating shell commands (redirects, tee, mv/cp/rm/touch/mkdir, `sed -i`, `git apply/checkout/restore`, `python -c`/`node -e` …) that mention a sensitive path while the model is under-tier; re-run live and all bash attempts were blocked (`evidence/live/free-sensitive-after-bash-guard.*`). Still bypassable: a script file written elsewhere then executed, encoded commands, symlinks, or a path built at run time. It is a speed bump, not a sandbox.
 14. **Still unverified live:** manual pin, routing-off, and interactive `/route` command behavior. A live sensitive step-up and a successful model switch have been observed. Cache effectiveness remains unverified; the latest Harbor smoke reported zero provider cache reads.
-15. Latest host `npm test` run reports 92 passing tests after the receipt model-ID normalization fix. Docker tests have not been rerun after that fix.
+15. Latest host `npm test` run reports 124 passing tests. Docker tests have not been rerun since the receipt model-ID fix.
 16. Scenario incidents in `interim/world/` are reconstructions; only the mechanisms listed in `FAILURES.md` were reproduced. Sim Hours `Import & check` still NOT RUN.
 17. Item 1 above also applies to older `evidence/pi-smoke-*` receipts: they show usage `0` for a failed call, written by an earlier receipt version; current code writes `null` (observed 2026-12-08).
 18. `.env` on this machine holds real keys (ignored by git, excluded by `.dockerignore`, never passed to the container by us). It must stay out of any commit; `NVIDIA_API_KEY` is read by nothing in this repo.
@@ -49,3 +49,6 @@
 36. **Harbor's stock Pi install is network-fragile.** It runs `curl .../nvm-sh/nvm/v0.40.2/install.sh | bash` (a git clone from GitHub) and `nvm install 22` in every trial; this failed with a GitHub TLS/clone error (observed 2026-12-12). Fixed for the smoke task: agent option `skip_install: true` plus a task image built on the project image (`harbor/smoke/rh-smoke/environment/Dockerfile`). Verified: smoke trial passed on NVIDIA (reward 1.0, 0 exceptions, `evidence/harbor/`). Harbor still sources `~/.nvm/nvm.sh` (read in `pi.py`), hence the inert shim. The image needs `routed-harness:0.2.0` built locally first. Building from Docker Hub bases was blocked by HTTP 429 on this machine.
 37. **Gemini free-tier quota exhaustion was observed** on 2026-12-12; an earlier Harbor trial starting on Gemini ended with HTTP 429 (reward 0). A later Harbor smoke completed successfully and verified Gemini-to-NVIDIA switching. Quota limits and availability remain external dependencies; the successful smoke does not establish repeatability or held-out performance.
 
+
+38. **Held-out A/B/Best not completed (blocking).** On 2026-12-12 the five launch attempts (B copier-2646; A and B hermes-webui-330, twice) failed in the Docker image build: one 1800 s `EnvironmentStartTimeoutError`, two `auth.docker.io` IPv6 `network is unreachable` from WSL. SWE-rebench images pull slowly here. `scripts/results-from-receipts.mjs` reads raw Harbor output and exits non-zero until all 15 cells exist; `scripts/run-heldout-queue.sh` runs them sequentially and retries only environment-start failures. Needed: pre-pull the five `swerebench/sweb.eval.*` images, then run the queue from WSL.
+39. Plugin version of the live child run records no child cost in the parent receipt (see #4); `scripts/subtask-live.mjs` is a single run.

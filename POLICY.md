@@ -1,4 +1,4 @@
-# Routing Policy — base policy v0.2.0 and free-route policy v0.3.0-free
+# Routing Policy — base policy v0.2.1 and free-route policy v0.3.1-free
 
 Human-readable contract for `policy/policy.json` (versions must match). Engine code advises; **policy code has final authority** (`src/policy.js`).
 
@@ -40,7 +40,7 @@ A model switch always starts cold on the target model (caches are per provider/m
 ## Change control
 Bump `version` in `policy.json` and this file together when any rule changes.
 
-## Free-route pool (policy/policy.free.json, v0.3.0-free)
+## Free-route pool (policy/policy.free.json, v0.3.1-free)
 | Tier | Model | In / Out ($/M) | Basis |
 |---|---|---|---|
 | economy | nvidia / `nvidia/nemotron-3.5-lightning-30b-a3b` | 0.05 / 0.16 | **reference** OpenRouter list price (billed $0 on NVIDIA's trial endpoint); caching assumed unsupported |

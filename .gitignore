@@ -2,10 +2,6 @@ node_modules/
 .env
 .env.*
 !.env.example
-runs/*
-!runs/.gitkeep
-traces/*
-!traces/.gitkeep
 .interim-cache/
 .DS_Store
 
@@ -19,3 +15,13 @@ __pycache__/
 /jobs/
 harbor/jobs/
 harbor/job.local*.json
+
+# Held-out evidence is committed (runs/<arm>/<task>/...). Keep scratch out:
+runs/queue.log
+runs/**/agent/setup/stdout.txt
+
+# Internal working notes, not part of the submission
+docs-review/
+AUDIT_AND_EXECUTION_PLAN.md
+AUDIT_REPORT.md
+INTERVIEW_PREPARATION.md

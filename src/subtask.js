@@ -46,9 +46,9 @@ export function chooseSubtaskModel({ spec, policy, requestedTier = "economy", ex
 }
 
 /** Default runner: a separate one-shot Pi process (its own session, no parent history). */
-export function piRunner({ extensionPath, command = "pi", cwd, env = process.env, timeoutMs = 600000 } = {}) {
+export function piRunner({ extensionPath, command = "pi", commandArgs = [], cwd, env = process.env, timeoutMs = 600000 } = {}) {
   return ({ model, prompt }) => new Promise((resolve) => {
-    const args = ["-p", "--no-session", "--model", modelKey(model)];
+    const args = [...commandArgs, "-p", "--no-session", "--model", modelKey(model)];
     if (extensionPath) args.push("-e", extensionPath);
     args.push(prompt);
     const child = spawn(command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], shell: false });

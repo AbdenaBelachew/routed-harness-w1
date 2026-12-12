@@ -1,0 +1,30 @@
+{
+  "sessionId": "01a26685-0e8f-76ae-b5e3-1a9d5914a73c",
+  "taskId": null,
+  "final": true,
+  "createdAt": "2026-12-11T19:21:03.742Z",
+  "policyVersion": "0.3.0-free",
+  "llmCalls": 0,
+  "failedCalls": 1,
+  "callsMissingUsage": 0,
+  "switches": 0,
+  "modelUsage": {},
+  "actual": {
+    "input": null,
+    "output": null,
+    "cacheRead": null,
+    "cacheWrite": null,
+    "cost": null,
+    "uncachedInputTokens": null,
+    "cachedInputTokens": null,
+    "cacheHitRate": null
+  },
+  "estimate": {
+    "pinnedDefaultModel": "google/gemini-3.8-flash",
+    "pinnedDefaultCostUsd": null,
+    "deltaUsd": null,
+    "label": "ESTIMATE: actual token counts re-priced at the pinned model's catalog rates; assumes the same cache behaviour"
+  },
+  "wallClockMs": 537917,
+  "unknown": null
+}

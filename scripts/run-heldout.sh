@@ -11,7 +11,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 grep -q "\`$TASK\`" "$REPO/HELDOUT.md" || { echo "task $TASK is not in HELDOUT.md" >&2; exit 2; }
 set -a; . <(tr -d '\r' < "$REPO/.env"); set +a
 OUT="$REPO/runs/$ARM/$TASK"
-[ -e "$OUT/result.json" ] && { echo "already complete: $OUT (refusing to overwrite)"; exit 0; }
+[ -d "$OUT/harbor-jobs" ] && { echo "already attempted: $OUT (one attempt per cell; refusing to re-run)"; exit 0; }
 mkdir -p "$OUT"
 DATASET="swe-rebench/swe-rebench-leaderboard"
 case "$ARM" in
@@ -21,7 +21,7 @@ case "$ARM" in
   *) echo "bad arm" >&2; exit 2 ;;
 esac
 ARGS=(run -d "$DATASET" -i "swe-rebench/$TASK" -m "$MODEL" -o "$OUT/harbor-jobs" -n 1 --ak version=1.8.0
-  --ae "GEMINI_API_KEY=$GEMINI_API_KEY" --ae "NVIDIA_API_KEY=$NVIDIA_API_KEY")
+  --ae 'GEMINI_API_KEY=${GEMINI_API_KEY}' --ae 'NVIDIA_API_KEY=${NVIDIA_API_KEY}')
 if [ "$ARM" = "Best" ]; then
   export PYTHONPATH="$REPO/harbor${PYTHONPATH:+:$PYTHONPATH}"
   mkdir -p "$REPO/traces/Best" "$OUT/receipts"

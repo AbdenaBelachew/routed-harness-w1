@@ -1,0 +1,47 @@
+{
+  "sessionId": "01a2697e-dd6a-707d-a57e-5f7540ff8b5c",
+  "taskId": null,
+  "final": true,
+  "createdAt": "2026-12-12T09:04:19.710Z",
+  "policyVersion": "0.3.0-free",
+  "llmCalls": 5,
+  "failedCalls": 0,
+  "callsMissingUsage": 0,
+  "switches": 1,
+  "modelUsage": {
+    "google/gemini-3.5-flash-lite": {
+      "calls": 3,
+      "input": 4982,
+      "output": 407,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "cost": 0.0025120999999999997
+    },
+    "nvidia/nemotron-3.5-lightning-30b-a3b": {
+      "calls": 2,
+      "input": 3892,
+      "output": 250,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "cost": 0
+    }
+  },
+  "actual": {
+    "input": 8874,
+    "output": 657,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "cost": 0.0025120999999999997,
+    "uncachedInputTokens": 8874,
+    "cachedInputTokens": 0,
+    "cacheHitRate": 0
+  },
+  "estimate": {
+    "pinnedDefaultModel": "google/gemini-3.5-flash-lite",
+    "pinnedDefaultCostUsd": 0.00911925,
+    "deltaUsd": -0.006607150000000001,
+    "label": "ESTIMATE: actual token counts re-priced at the pinned model's catalog rates; assumes the same cache behaviour"
+  },
+  "wallClockMs": 7940,
+  "unknown": null
+}

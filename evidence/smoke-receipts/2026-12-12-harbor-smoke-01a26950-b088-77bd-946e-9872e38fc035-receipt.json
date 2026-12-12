@@ -1,0 +1,39 @@
+{
+  "sessionId": "01a26950-b088-77bd-946e-9872e38fc035",
+  "taskId": null,
+  "final": true,
+  "createdAt": "2026-12-12T08:13:49.486Z",
+  "policyVersion": "0.3.0-free",
+  "llmCalls": 2,
+  "failedCalls": 0,
+  "callsMissingUsage": 0,
+  "switches": 0,
+  "modelUsage": {
+    "google/gemini-3.5-flash-lite": {
+      "calls": 2,
+      "input": 2700,
+      "output": 114,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "cost": 0.001095
+    }
+  },
+  "actual": {
+    "input": 2700,
+    "output": 114,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "cost": 0.001095,
+    "uncachedInputTokens": 2700,
+    "cachedInputTokens": 0,
+    "cacheHitRate": 0
+  },
+  "estimate": {
+    "pinnedDefaultModel": "google/gemini-3.5-flash-lite",
+    "pinnedDefaultCostUsd": 0.0024525,
+    "deltaUsd": -0.0013574999999999998,
+    "label": "ESTIMATE: actual token counts re-priced at the pinned model's catalog rates; assumes the same cache behaviour"
+  },
+  "wallClockMs": 3834,
+  "unknown": null
+}

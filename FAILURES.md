@@ -4,7 +4,7 @@
 
 **Formal admission is not claimed.** The external Sim Hours `Import & check` has not been run (`interim/ADMISSION.md`). The matrix below is our own strict self-audit, not the program's verdict.
 
-| ID | Owner | Category | Mechanism reproduced by us? | Status in current code (package v0.2.0; base policy v0.2.0; free policy v0.3.0-free) |
+| ID | Owner | Category | Mechanism reproduced by us? | Status in current code (package v0.2.0; base policy v0.2.1; free policy v0.3.1-free) |
 |---|---|---|---|---|
 | RH-01 | **Our plugin** | Policy enforcement | Yes — `applyPolicy()` on starter `1bbbb5e` returns `stay / already_on_candidate / sensitive:false` when the prompt omits `payments/` | **Fixed** (tool-observed paths, fail-closed `tool_call` block; tests) — historical failure |
 | RH-02 | **Pi 1.8.0** (`transformMessages`), triggered by plugin step-down | Context integrity | Partly — thinking blocks kept=1 same model / 0 different model (`scripts/repro-thinking-drop.mjs`). Live model behaviour and `setModel` timing NOT observed | **Open** — Pi behaviour; plugin only cost-gates switches |
