@@ -1,3 +1,0 @@
-# real Pi, start nemotron, sensitive prompt, GEMINI key present. Tool calls (--mode json).
-START write {"path":"src/payments/ledger.txt","content":"draft"}
-END   write isError=true "Sensitive path requires a frontier-tier model; routing will step up b
