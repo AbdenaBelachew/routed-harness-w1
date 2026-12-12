@@ -1,0 +1,59 @@
+{
+  "_comment": "Local smoke job. Run from WSL: PYTHONPATH=<repo>/harbor harbor run -c harbor/job.example.json ... (see README). Replace /mnt/d/tenx/week1/routed-harness-w1 with the Linux path, e.g. /mnt/d/tenx/week1/routed-harness-w1. Keys are never written here: pass them with --ae or the shell environment. Agent option skip_install=true: the task image (harbor/smoke/rh-smoke/environment/Dockerfile) provides Node and Pi 1.8.0, so Harbor does not download nvm from GitHub.",
+  "job_name": "rh-smoke-switch-20261212",
+  "n_attempts": 1,
+  "agents": [
+    {
+      "import_path": "routed_pi:RoutedPi",
+      "model_name": "google/gemini-3.5-flash-lite",
+      "kwargs": {
+        "version": "1.8.0",
+        "skip_install": true
+      },
+      "env": {
+        "ROUTER_POLICY": "policy/policy.free.json",
+        "ROUTER_TRACE_OUT": "/out",
+        "ROUTER_TRACE_LABEL": "harbor-smoke",
+        "GEMINI_API_KEY": "${GEMINI_API_KEY}",
+        "NVIDIA_API_KEY": "${NVIDIA_API_KEY}"
+      }
+    }
+  ],
+  "environment": {
+    "mounts": [
+      {
+        "type": "bind",
+        "source": "/mnt/d/tenx/week1/routed-harness-w1/src",
+        "target": "/opt/routed-harness/src",
+        "read_only": true
+      },
+      {
+        "type": "bind",
+        "source": "/mnt/d/tenx/week1/routed-harness-w1/policy",
+        "target": "/opt/routed-harness/policy",
+        "read_only": true
+      },
+      {
+        "type": "bind",
+        "source": "/mnt/d/tenx/week1/routed-harness-w1/package.json",
+        "target": "/opt/routed-harness/package.json",
+        "read_only": true
+      },
+      {
+        "type": "bind",
+        "source": "/mnt/d/tenx/week1/routed-harness-w1/traces",
+        "target": "/out/traces"
+      },
+      {
+        "type": "bind",
+        "source": "/mnt/d/tenx/week1/routed-harness-w1/runs",
+        "target": "/out/runs"
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "path": "/mnt/d/tenx/week1/routed-harness-w1/harbor/smoke/rh-smoke"
+    }
+  ]
+}

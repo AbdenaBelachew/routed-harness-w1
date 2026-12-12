@@ -113,6 +113,23 @@ test("hook exceptions never propagate into Pi", async () => {
   await h.emit("turn_start");
   assert.ok(h.trace().some((r) => r.event === "router_error"));
 });
+test("receipt preserves an already provider-qualified Pi model ID", async () => {
+  const h = harness();
+  await h.emit("message_end", {
+    message: {
+      role: "assistant",
+      provider: "nvidia",
+      model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+      stopReason: "stop",
+      usage: { input: 100, output: 20, cacheRead: 0, cacheWrite: 0, totalTokens: 120, cost: { total: 0 } }
+    }
+  });
+  const f = fs.readdirSync(path.join(h.outDir, "runs"))[0];
+  const r = JSON.parse(fs.readFileSync(path.join(h.outDir, "runs", f), "utf8"));
+  assert.equal(r.modelUsage["nvidia/nemotron-3.5-lightning-30b-a3b"].calls, 1);
+  assert.equal(r.modelUsage["nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"], undefined);
+});
+
 test("agent_settled writes a receipt file", async () => {
   const h = harness({ model: sonnet });
   await h.emit("turn_start");

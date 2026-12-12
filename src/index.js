@@ -189,7 +189,8 @@ export default function routedHarness(pi, opts = {}) {
     if (m?.role !== "assistant") return;
     const usage = extractUsage(m);
     const failed = m.stopReason === "error" || m.stopReason === "aborted";
-    state.calls.push({ model: `${m.provider ?? "?"}/${m.model ?? "?"}`, usage: failed ? null : usage, failed, stopReason: m.stopReason ?? null });
+    const callModel = m.model ? (m.provider && m.model.startsWith(`${m.provider}/`) ? m.model : `${m.provider}/${m.model}`) : `${m.provider ?? "?"}/?`;
+    state.calls.push({ model: callModel, usage: failed ? null : usage, failed, stopReason: m.stopReason ?? null });
     state.lastCallAt = Date.now(); state.compacted = false;
     if (usage?.cost != null) state.taskSpendUsd += usage.cost;
     state.recentToolFailure = false;

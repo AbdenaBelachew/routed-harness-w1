@@ -1,0 +1,113 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "01a26962-c66a-7540-8493-7353cf434c1c",
+  "agent": {
+    "name": "pi",
+    "version": "1.8.0",
+    "model_name": "google/gemini-3.5-flash-lite"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-12T08:33:30.975Z",
+      "source": "user",
+      "message": "Create the file /app/hello.txt containing exactly the single word: routed\nDo not create any other files. Then stop.",
+      "extra": {
+        "pi_event_id": "ef251da6",
+        "pi_parent_id": "d38d36f3"
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-12T08:33:32.837Z",
+      "source": "agent",
+      "model_name": "google/gemini-3.5-flash-lite",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_11223819192174005170",
+          "function_name": "write",
+          "arguments": {
+            "content": "routed",
+            "path": "/app/hello.txt"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_11223819192174005170",
+            "content": "Successfully wrote to /app/hello.txt",
+            "extra": {
+              "tool_name": "write",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 1301,
+        "completion_tokens": 211,
+        "cached_tokens": 0,
+        "cost_usd": 0.0009178,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 186,
+          "pi_total_tokens": 1512
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "3dc2be3d",
+        "pi_parent_id": "ef251da6",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "2wYda5DfL7e0kdUPrbaS2Qo",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-12T08:33:33.673Z",
+      "source": "agent",
+      "model_name": "google/gemini-3.5-flash-lite",
+      "message": "I have created the file `/app/hello.txt` containing the word `routed`.",
+      "metrics": {
+        "prompt_tokens": 1532,
+        "completion_tokens": 53,
+        "cached_tokens": 0,
+        "cost_usd": 0.0005921,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 35,
+          "pi_total_tokens": 1585
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "f129072f",
+        "pi_parent_id": "81c4b435",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "3QYda_jeA-K5kdUP-tnSsQ4",
+        "response_model": null,
+        "stop_reason": "stop",
+        "raw_stop_reason": "STOP"
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 2833,
+    "total_completion_tokens": 264,
+    "total_cached_tokens": 0,
+    "total_cost_usd": 0.0015099,
+    "total_steps": 3,
+    "extra": {
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 221,
+      "pi_total_tokens": 3097
+    }
+  }
+}

@@ -1,4 +1,4 @@
-# Design (policy v0.2.0)
+# Design (package v0.2.0; base policy v0.2.0; free-route policy v0.3.0-free)
 
 ## Scope
 
@@ -28,7 +28,7 @@ Before a model change, estimate the next-call cost for staying and switching. Th
 
 ## Switch timing
 
-Pi's `turn_start` occurs before each turn's model request. The extension calls `pi.setModel()` there. The official API says `setModel` changes the current session model, but the exact effect within an active run must be tested and recorded before claiming next-call behavior.
+Pi's `turn_start` occurs before each turn's model request. The extension calls `pi.setModel()` there. A local Harbor smoke on 2026-12-12 observed `pi.setModel()` switch from Gemini to NVIDIA at `turn_start`; two subsequent calls used NVIDIA. This verifies the switch in that smoke scenario only, not every active-run timing edge case or held-out task.
 
-## Data flow (v0.2.0)
+## Data flow (base policy v0.2.0; free-route policy v0.3.0-free)
 `tool_execution_start` records normalised paths -> `turn_start` builds signals (tool failure, repeated edits, no-progress turns, context use) -> engine returns `{targetTier, reason}` (advice) -> `applyPolicy` computes the floor from observed paths and task text, limits step-down to one tier, picks one candidate, prices it with `estimateNextCall`, and returns `stay | switch | blocked` plus the rule name -> `pi.setModel()` if `switch` -> `message_end` stores actual usage (null if absent) -> decision flushed to `traces/<date>-<label>.jsonl` -> `agent_settled` writes the receipt. `tool_call` independently refuses `edit`/`write` on sensitive paths while the model is under the floor (bash is not covered; KNOWN_GAPS #13).

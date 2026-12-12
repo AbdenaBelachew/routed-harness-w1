@@ -57,7 +57,7 @@ Same Brier rule; scored separately from the table above. Each is checkable from 
 |---|---|---:|---|---|
 | `P-04` | In the first live run that switches Opus→Sonnet or →gpt-5-mini after a turn containing a `thinking` block, the next outgoing request contains no prior-model `thinking` block | **0.90** | Reproduced `transformMessages()` behaviour; read the call sites in the provider adapters | Haven't captured a real outgoing payload; redacted/signed-block handling could differ by provider |
 | `P-05` | With Pi's default (short, 300 s) Anthropic retention, a turn sent ≥ 420 s after the previous one reports `cacheRead = 0` on the first request | **0.80** | Catalog `promptCache.short = 300 s`; policy uses `warmMs 300000` | Providers may keep entries slightly longer than the TTL; TTL refreshes on each hit |
-| `P-06` | At least one held-out run mutates a sensitive-path file through `bash` (e.g. `sed -i`, `>`), which the `tool_call` hook does not inspect | **0.20** | `src/index.js` `tool_call` returns early unless tool is `edit`/`write` (read from code); bash paths are only recorded for the *next* turn's step-up | Depends on whether held-out repos have `payments/`, `auth/`, `security/` dirs (unknown; HELDOUT.md pending) |
+| `P-06` | At least one held-out run mutates a sensitive-path file through `bash` (e.g. `sed -i`, `>`), which the `tool_call` hook does not inspect | **0.20** | `src/index.js` `tool_call` returns early unless tool is `edit`/`write` (read from code); bash paths are only recorded for the *next* turn's step-up | Depends on whether the supplied held-out repos have `payments/`, `auth/`, `security/` dirs (not yet inspected; see HELDOUT.md) |
 | `P-07` | In a live run `pi.setModel()` called in `turn_start` affects the request of that same turn (not the next one) | **0.70** | Source reading only (`agent-session.js` sets `agent.state.model` immediately) | Not run; Pi's loop may have captured the model earlier |
 | `P-08` | At least one live call in our runs ends with a provider error (auth, billing or rate limit) | **0.95** | Already happened twice in smoke runs plus the invalid-key run | Near-certain; included as a calibration anchor |
 
@@ -72,3 +72,14 @@ Same Brier rule; scored separately from the table above. Each is checkable from 
 - **P-04** (thinking blocks dropped on a live switch): still unobserved; a different cross-provider failure was observed instead (Gemini 400, thought_signature).
 - **P-05** (cache cold after >= 420 s idle on Anthropic): not tested; unrelated Gemini observation: estimator said warm, provider reported zero cache reads.
 - Lesson recorded, not rescored: I forecast cross-provider *context* problems only as "thinking dropped"; the first live switch failed for a signature reason I had not listed.
+
+
+## Addendum E (2026-12-12) — Harbor smoke and held-out status
+
+The original forecast table and all probabilities remain frozen.
+
+- The five shared held-out task IDs have now been supplied and copied unchanged into `HELDOUT.md`.
+- The program team has not authorized held-out execution; no A/B/Best held-out runs have been performed. P-06 therefore remains unresolved under its original held-out-specific definition.
+- A local Harbor smoke completed a Gemini-to-NVIDIA switch. Five calls completed, with one successful switch, zero failed calls, and usage recorded for all calls. This is smoke evidence, not a held-out outcome and does not alter held-out scoring.
+- `pi.setModel()` same-turn behavior was already observed in Addendum D; the Harbor trace provides another observed switch at `turn_start`.
+- The successful smoke does not resolve the cross-provider `thought_signature` failure observed in the opposite NVIDIA-to-Gemini direction.

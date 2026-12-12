@@ -4,10 +4,10 @@ A Pi extension for cache-aware model routing with a separate, readable policy.
 
 ## Current status
 
-Implemented (policy v0.2.0): rules + optional LLM engine (with rules fallback), independent fail-closed policy, cache-aware switch-cost estimator, JSONL decision traces, end-of-task receipt, `/route` command, hardened Docker runner. See `KNOWN_GAPS.md` for what is **not** done or verified (notably: no Harbor run, no held-out results, sub-task child execution not implemented, Admission not run).
-- **Real-Pi evidence (what is and is not shown):** Pi 1.8.0 loaded the extension in the hardened container and produced a routing decision, a JSONL trace and a receipt (`evidence/observed-repro-2026-12-08.txt`). Update 2026-12-11: with the free route, **real model calls completed** (NVIDIA Nemotron) with real usage, traces and receipts (`evidence/live/`). A live switch to Gemini, cache figures and live pin/routing-off are still not demonstrated (no Gemini key).
+Implemented (package v0.2.0; base policy v0.2.0; free-route policy v0.3.0-free): rules + optional LLM engine (with rules fallback), independent fail-closed policy, cache-aware switch-cost estimator, JSONL decision traces, per-session receipts, `/route` command, hardened Docker runner, and a Harbor Pi adapter. See `KNOWN_GAPS.md` for what is **not** done or verified (notably: no held-out results, sub-task child execution not implemented, Admission not run).
+- **Real-Pi and Harbor evidence:** Pi 1.8.0 completed real provider calls with usage, traces and receipts. A Harbor smoke on 2026-12-12 completed one task and verified a Gemini-to-NVIDIA switch: five calls, one successful switch, zero failed calls and zero missing usage records. This is a local smoke, not a held-out benchmark. Provider cache reads were zero in that run. See `harbor/jobs/`, `traces/`, and `runs/` for the corresponding artifacts. Pin/off behavior, cache effectiveness and held-out performance remain unverified.
 - Pi: `@earendil-works/pi-coding-agent@1.8.0` (pinned). Harbor: `0.28.0`.
-- Models: `openai/gpt-5-mini` (economy), `anthropic/claude-sonnet-4-6` (standard), `anthropic/claude-opus-4-6` (frontier); prices in POLICY.md.
+- Base-policy models: `openai/gpt-5-mini`, `anthropic/claude-sonnet-4-6`, and `anthropic/claude-opus-4-6`. Free-route models: `google/gemini-3.5-flash-lite` (frontier) and `nvidia/nemotron-3.5-lightning-30b-a3b` (economy). See `POLICY.md` and the corresponding policy JSON files.
 
 ## Install for local extension development
 
@@ -30,7 +30,7 @@ ROUTER_TRACE_LABEL=best pi -e ./src/index.js -p "task text"      # traces/<date>
 ```
 
 ## Free-route policy (no credits needed)
-`policy/policy.free.json` (v0.3.0-free) pairs NVIDIA `nemotron-3.5-lightning-30b-a3b` (economy) with Google `gemini-3.8-flash` (frontier); the paid Anthropic/OpenAI models stay in the file but disabled. Select it with `ROUTER_POLICY=policy/policy.free.json`; keys `NVIDIA_API_KEY` and `GEMINI_API_KEY` are passed into the container by `docker/compose.yaml` (only if set). Prices for Nemotron are *reference* prices (the trial endpoint bills $0). Example: `MSYS_NO_PATHCONV=1 ROUTER_ENGINE=rules ROUTER_POLICY=policy/policy.free.json docker compose --env-file .env -f docker/compose.yaml run --rm routed-harness /opt/routed-harness/node_modules/.bin/pi -e /opt/routed-harness/src/index.js --no-session --provider nvidia --model nvidia/nemotron-3.5-lightning-30b-a3b -p "…"`.
+`policy/policy.free.json` (v0.3.0-free) pairs NVIDIA `nemotron-3.5-lightning-30b-a3b` (economy) with Google `gemini-3.5-flash-lite` (frontier); the paid Anthropic/OpenAI models stay in the file but disabled. Select it with `ROUTER_POLICY=policy/policy.free.json`; keys `NVIDIA_API_KEY` and `GEMINI_API_KEY` are passed into the container by `docker/compose.yaml` (only if set). Prices for Nemotron are *reference* prices (the trial endpoint bills $0). Example: `MSYS_NO_PATHCONV=1 ROUTER_ENGINE=rules ROUTER_POLICY=policy/policy.free.json docker compose --env-file .env -f docker/compose.yaml run --rm routed-harness /opt/routed-harness/node_modules/.bin/pi -e /opt/routed-harness/src/index.js --no-session --provider nvidia --model nvidia/nemotron-3.5-lightning-30b-a3b -p "…"`.
 
 ## Docker
 
@@ -51,7 +51,7 @@ Harbor 0.28.0's built-in Pi agent cannot load a project extension. `harbor/route
 4. `harbor run -c <your-config>.json -o <jobs-dir>`
 5. Output: `traces/<date>-<label>.jsonl` (decisions) and `runs/<date>-<label>-<sessionId>-receipt.json` (one per session; `final:false` if the agent was killed before it settled). Set `ROUTER_TASK_ID` in agent env to stamp a task id.
 
-Status: the local smoke task passed under Harbor on NVIDIA (`evidence/harbor/`: extension loaded, trace and receipt written, reward 1.0). Build the project image first (`docker compose --env-file .env -f docker/compose.yaml build`), because the smoke task image extends it. **Not verified:** Gemini->NVIDIA switching under Harbor (Gemini free quota exhausted), held-out tasks (IDs not supplied). Do not put smoke or tuning results in `RESULTS.md`.
+Status: local Harbor smoke tasks passed. The 2026-12-12 receipt-fix smoke verified a Gemini-to-NVIDIA switch, five calls, zero failed calls, and a final receipt. This is integration evidence only, not a held-out result or pass-rate estimate. Build the project image first (`docker compose --env-file .env -f docker/compose.yaml build`), because the smoke task image extends it. Do not put smoke or tuning results in `RESULTS.md`.
 
 ## Commands in Pi
 
@@ -59,7 +59,7 @@ Status: the local smoke task passed under Harbor on NVIDIA (`evidence/harbor/`: 
 
 ## Tests
 
-`npm test` (74 tests in Docker; the host runner prints 75 because it also loads `test/helpers.js`) and `npm run check`. Offline repros: `node scripts/repro-thinking-drop.mjs`; `node scripts/public-view.mjs` (public/sealed leak check for `interim/world/`). `npm run docker:test` runs them in the container. Mocked-Pi tests are **not** a live Pi run.
+`npm test` (latest host run: 92 passing tests) and `npm run check`. The Docker suite has not been rerun after the latest receipt model-ID normalization fix. Offline repros: `node scripts/repro-thinking-drop.mjs`; `node scripts/public-view.mjs` (public/sealed leak check for `interim/world/`). `npm run docker:test` runs them in the container. Mocked-Pi tests are **not** a live Pi run.
 
 ## Troubleshooting
 - Real Pi in the container, no keys: Pi prints "No models available"; pass exactly one key with `-e`. Under Git Bash on Windows prefix `docker run` with `MSYS_NO_PATHCONV=1`.
@@ -69,7 +69,7 @@ Status: the local smoke task passed under Harbor on NVIDIA (`evidence/harbor/`: 
 
 ## Evidence discipline
 
-- `HELDOUT.md` stays pending until the program team supplies the shared task IDs. Copy them unchanged.
+- `HELDOUT.md` contains the five shared task IDs supplied by the program team. Execution remains pending until the program team explicitly authorizes final evaluation.
 - `RESULTS.md` must contain only A, B and Best runs on those IDs.
 - Never invent pass rates, costs, cache hit rates, latency, switches, or Admission outcomes.
 - Every known limitation belongs in `KNOWN_GAPS.md`.

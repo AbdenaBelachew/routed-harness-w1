@@ -1,4 +1,4 @@
-# Routing Policy — version 0.2.0
+# Routing Policy — base policy v0.2.0 and free-route policy v0.3.0-free
 
 Human-readable contract for `policy/policy.json` (versions must match). Engine code advises; **policy code has final authority** (`src/policy.js`).
 
@@ -44,5 +44,5 @@ Bump `version` in `policy.json` and this file together when any rule changes.
 | Tier | Model | In / Out ($/M) | Basis |
 |---|---|---|---|
 | economy | nvidia / `nvidia/nemotron-3.5-lightning-30b-a3b` | 0.05 / 0.16 | **reference** OpenRouter list price (billed $0 on NVIDIA's trial endpoint); caching assumed unsupported |
-| frontier | google / `gemini-3.8-flash` | 0.75 / 3.75, cache read 0.075 | Google pricing page, 2026-12-11 (rises to 1.50 / 7.50 on 2027-01-01) |
+| frontier | google / `gemini-3.5-flash-lite` | 0.75 / 3.75, cache read 0.075 | Google pricing page, 2026-12-11 (rises to 1.50 / 7.50 on 2027-01-01) |
 Spread 15× input, 23× output. Step-down is one *available* tier, so frontier -> economy is one step here. The bash guard blocks mutating shell commands that mention a sensitive path while under-tier (heuristic; see KNOWN_GAPS #13).
