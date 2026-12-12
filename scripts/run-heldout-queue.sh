@@ -5,6 +5,7 @@
 #   those are filed under runs/_infra-failures/ and retried, at most 2 retries. A run in which the agent executed is final.
 # Usage: bash scripts/run-heldout-queue.sh >> runs/queue.log 2>&1
 set -uo pipefail
+export PATH="$HOME/.local/bin:$PATH"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 mapfile -t IDS < <(grep -oP '^\d+\.\s+`\K[^`]+' HELDOUT.md)

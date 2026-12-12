@@ -6,6 +6,8 @@
 # B    = stock Pi pinned to the cheapest pool model (nvidia/nemotron-3.5-lightning-30b-a3b), no plugin
 # Best = Pi + routed-harness plugin, policy/policy.free.json, rules engine
 set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+command -v harbor >/dev/null || { echo "harbor not found" >&2; exit 3; }
 ARM="${1:?arm A|B|Best}"; TASK="${2:?task id}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 grep -q "\`$TASK\`" "$REPO/HELDOUT.md" || { echo "task $TASK is not in HELDOUT.md" >&2; exit 2; }

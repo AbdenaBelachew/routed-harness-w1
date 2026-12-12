@@ -25,3 +25,7 @@ Do not start held-out runs until the program team explicitly authorizes the fina
 ## Protocol amendment (2026-12-12, after the first launch, before any result)
 
 The first attempt at `B / copier-org__copier-2646` ended with Harbor `EnvironmentStartTimeoutError` after 1800 s: the task image never finished starting, so the agent never executed and no model call was made. That is an infrastructure failure, not a result. It is kept as evidence in `runs/_infra-failures/B__copier-org__copier-2646__attempt1/` and the cell is re-attempted once. The rule is: **a re-attempt is allowed only when the agent did not start (environment build/start error); any run in which the agent executed is final, whatever its outcome.** `runs/_infra-failures/` is never read by `scripts/results-from-receipts.mjs`.
+
+## Provenance
+
+The list above matches, ID for ID and in order, the program team's "held-out tasks for the Week 1 Final" announcement (five SWE-rebench leaderboard tasks on Harbor, dataset `swe-rebench/swe-rebench-leaderboard`; each ID is linked on `hub.harborframework.com/tasks/swe-rebench/<id>`). Re-checked against the announcement on 2026-12-12 while the runs were in progress.
