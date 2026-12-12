@@ -1,7 +1,10 @@
 import { applyPolicy } from "./policy.js";
 import { estimateNextCall } from "./switch-cost.js";
 
-export const modelKey = (m) => (m ? `${m.provider}/${m.id}` : "none");
+export const modelKey = (m) => {
+  if (!m) return "none";
+  return m.id?.startsWith(`${m.provider}/`) ? m.id : `${m.provider}/${m.id}`;
+};
 
 export function findConfig(policy, model) {
   return (policy.models ?? []).find((m) => m.provider === model?.provider && m.id === model?.id);

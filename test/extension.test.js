@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import routedHarness from "../src/index.js";
+import { modelKey } from "../src/router.js";
 import { RulesEngine } from "../src/engines/rules.js";
 import { extractUsage, redact } from "../src/trace.js";
 import { buildReceipt } from "../src/receipt.js";
@@ -174,4 +175,19 @@ test("trace completeness: a completed turn's record carries every field the spec
   assert.equal(rec.taskOutcome, null);          // Harbor verifier result is not visible to the extension
   assert.ok(Number.isFinite(rec.latencyMs) && rec.latencyMs >= 0);
   assert.equal(rec.actualUsage.cacheRead, 300);
+});
+
+
+test("modelKey does not duplicate an existing provider prefix", () => {
+  assert.equal(
+    modelKey({ provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b" }),
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+  );
+});
+
+test("modelKey adds the provider prefix when the model ID has none", () => {
+  assert.equal(
+    modelKey({ provider: "anthropic", id: "claude-sonnet-4-6" }),
+    "anthropic/claude-sonnet-4-6"
+  );
 });

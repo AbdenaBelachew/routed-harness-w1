@@ -1,0 +1,169 @@
+{
+  "schema_version": "ATIF-v1.7",
+  "session_id": "01a26939-f5c1-7388-90f3-8a22a299380a",
+  "agent": {
+    "name": "pi",
+    "version": "1.8.0",
+    "model_name": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-12T07:48:56.123Z",
+      "source": "user",
+      "message": "Create the file /app/hello.txt containing exactly the single word: routed\nDo not create any other files. Then stop.",
+      "extra": {
+        "pi_event_id": "e1b9b25e",
+        "pi_parent_id": "e5116b5c"
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-12T07:49:00.390Z",
+      "source": "agent",
+      "model_name": "google/gemini-3.5-flash-lite",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_8752877325220185944",
+          "function_name": "write",
+          "arguments": {
+            "content": "routed",
+            "path": "/app/hello.txt"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_8752877325220185944",
+            "content": "Successfully wrote to /app/hello.txt",
+            "extra": {
+              "tool_name": "write",
+              "is_error": false
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 1301,
+        "completion_tokens": 78,
+        "cached_tokens": 0,
+        "cost_usd": 0.0005853,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 53,
+          "pi_total_tokens": 1379
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "0efe36ac",
+        "pi_parent_id": "e1b9b25e",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": "afwca5-EPMX628oP8LO4-Qo",
+        "response_model": null,
+        "stop_reason": "toolUse",
+        "raw_stop_reason": "STOP"
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-12T07:49:03.655Z",
+      "source": "agent",
+      "model_name": "google/gemini-3.5-flash-lite",
+      "message": "",
+      "metrics": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 0
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "d69fc767",
+        "pi_parent_id": "a0c8c7c8",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": null,
+        "response_model": null,
+        "stop_reason": "error",
+        "raw_stop_reason": null
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-12T07:49:06.520Z",
+      "source": "agent",
+      "model_name": "google/gemini-3.5-flash-lite",
+      "message": "",
+      "metrics": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 0,
+          "pi_total_tokens": 0
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "f9d4b367",
+        "pi_parent_id": "21396a6c",
+        "provider": "google",
+        "api": "google-generative-ai",
+        "response_id": null,
+        "response_model": null,
+        "stop_reason": "error",
+        "raw_stop_reason": null
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-12T07:49:12.147Z",
+      "source": "agent",
+      "model_name": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "message": "Successfully created `/app/hello.txt` containing exactly the single word \"routed\". No other files were created.",
+      "reasoning_content": "The file has been created successfully with the exact content \"routed\". The user's request has been completed - the file /app/hello.txt contains exactly the single word \"routed\" and no other files were created.",
+      "metrics": {
+        "prompt_tokens": 1627,
+        "completion_tokens": 70,
+        "cached_tokens": 0,
+        "extra": {
+          "cache_write_tokens": 0,
+          "reasoning_tokens": 45,
+          "pi_total_tokens": 1697
+        }
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "pi_event_id": "5da2cd45",
+        "pi_parent_id": "4b508bde",
+        "provider": "nvidia",
+        "api": "openai-completions",
+        "response_id": "chatcmpl-a15ae7e2-3be0-4c9d-9789-03c37d4d53e7",
+        "response_model": null,
+        "stop_reason": "stop",
+        "raw_stop_reason": "stop"
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 2928,
+    "total_completion_tokens": 148,
+    "total_cached_tokens": 0,
+    "total_cost_usd": 0.0005853,
+    "total_steps": 5,
+    "extra": {
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 98,
+      "pi_total_tokens": 3076
+    }
+  }
+}
