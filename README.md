@@ -45,13 +45,13 @@ Non-root (uid 10001), read-only rootfs, all capabilities dropped, no-new-privile
 
 Harbor 0.28.0's built-in Pi agent cannot load a project extension. `harbor/routed_pi.py` (`RoutedPi`, a subclass of Harbor's Pi agent) adds `--extension /opt/routed-harness/src/index.js`; the job config mounts `src`, `policy` and `package.json` read-only (never the repo root: it holds `.env`) and `traces`/`runs` writable at `/out`.
 
-1. WSL/Linux with Harbor 0.28.0 and Docker. Put `harbor/` on `PYTHONPATH`.
+1. WSL/Linux with Harbor 0.28.0 and Docker. Put `harbor/` on `PYTHONPATH`. The task image must provide Node and Pi: the job sets agent option `skip_install: true` so Harbor does **not** run its own install (which downloads nvm from GitHub every trial and failed with a GitHub TLS error). The smoke task's `environment/Dockerfile` (`node:22-bookworm-slim` + `npm install -g @earendil-works/pi-coding-agent@1.8.0`, plus an inert `~/.nvm/nvm.sh` because the adapter hard-codes sourcing it) does this; your own task images need the same.
 2. Copy `harbor/job.example.json`, replace `<REPO>` with the Linux path (e.g. `/mnt/d/...`), set `tasks` to your task path.
 3. Export the provider keys in your shell (never in the file). The config forwards `${GEMINI_API_KEY}` / `${NVIDIA_API_KEY}` templates; Harbor does not forward keys by itself.
 4. `harbor run -c <your-config>.json -o <jobs-dir>`
 5. Output: `traces/<date>-<label>.jsonl` (decisions) and `runs/<date>-<label>-<sessionId>-receipt.json` (one per session; `final:false` if the agent was killed before it settled). Set `ROUTER_TASK_ID` in agent env to stamp a task id.
 
-Status: verified once on a local smoke task (`evidence/harbor/`): extension loaded, trace written. **Not verified:** a Harbor-run receipt, held-out tasks (IDs not supplied). Do not put smoke or tuning results in `RESULTS.md`.
+Status: the local smoke task passed under Harbor on NVIDIA (`evidence/harbor/`: extension loaded, trace and receipt written, reward 1.0). Build the project image first (`docker compose --env-file .env -f docker/compose.yaml build`), because the smoke task image extends it. **Not verified:** Gemini->NVIDIA switching under Harbor (Gemini free quota exhausted), held-out tasks (IDs not supplied). Do not put smoke or tuning results in `RESULTS.md`.
 
 ## Commands in Pi
 

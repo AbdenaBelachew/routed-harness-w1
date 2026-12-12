@@ -1,12 +1,15 @@
 {
-  "_comment": "Local smoke job. Run from WSL: PYTHONPATH=<repo>/harbor harbor run -c harbor/job.example.json ... (see README). Replace <REPO> with the Linux path, e.g. /mnt/d/tenx/week1/routed-harness-w1. Keys are never written here: pass them with --ae or the shell environment.",
+  "_comment": "Local smoke job. Run from WSL: PYTHONPATH=<repo>/harbor harbor run -c harbor/job.example.json ... (see README). Replace <REPO> with the Linux path, e.g. /mnt/d/tenx/week1/routed-harness-w1. Keys are never written here: pass them with --ae or the shell environment. Agent option skip_install=true: the task image (harbor/smoke/rh-smoke/environment/Dockerfile) provides Node and Pi 1.8.0, so Harbor does not download nvm from GitHub.",
   "job_name": "rh-smoke",
   "n_attempts": 1,
   "agents": [
     {
       "import_path": "routed_pi:RoutedPi",
       "model_name": "google/gemini-3.8-flash",
-      "kwargs": { "version": "1.8.0" },
+      "kwargs": {
+        "version": "1.8.0",
+        "skip_install": true
+      },
       "env": {
         "ROUTER_POLICY": "policy/policy.free.json",
         "ROUTER_TRACE_OUT": "/out",
@@ -18,12 +21,39 @@
   ],
   "environment": {
     "mounts": [
-      { "type": "bind", "source": "<REPO>/src", "target": "/opt/routed-harness/src", "read_only": true },
-      { "type": "bind", "source": "<REPO>/policy", "target": "/opt/routed-harness/policy", "read_only": true },
-      { "type": "bind", "source": "<REPO>/package.json", "target": "/opt/routed-harness/package.json", "read_only": true },
-      { "type": "bind", "source": "<REPO>/traces", "target": "/out/traces" },
-      { "type": "bind", "source": "<REPO>/runs", "target": "/out/runs" }
+      {
+        "type": "bind",
+        "source": "<REPO>/src",
+        "target": "/opt/routed-harness/src",
+        "read_only": true
+      },
+      {
+        "type": "bind",
+        "source": "<REPO>/policy",
+        "target": "/opt/routed-harness/policy",
+        "read_only": true
+      },
+      {
+        "type": "bind",
+        "source": "<REPO>/package.json",
+        "target": "/opt/routed-harness/package.json",
+        "read_only": true
+      },
+      {
+        "type": "bind",
+        "source": "<REPO>/traces",
+        "target": "/out/traces"
+      },
+      {
+        "type": "bind",
+        "source": "<REPO>/runs",
+        "target": "/out/runs"
+      }
     ]
   },
-  "tasks": [ { "path": "<REPO>/harbor/smoke/rh-smoke" } ]
+  "tasks": [
+    {
+      "path": "<REPO>/harbor/smoke/rh-smoke"
+    }
+  ]
 }

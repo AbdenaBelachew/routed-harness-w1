@@ -19,7 +19,8 @@ const piVersion = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "u
 test("job config: custom Pi agent class, pinned Pi version, container-side trace dir", () => {
   const a = job.agents[0];
   assert.equal(a.import_path, "routed_pi:RoutedPi");
-  assert.equal(a.kwargs.version, piVersion, "Harbor must install the same Pi the tests ran against");
+  assert.equal(a.kwargs.version, piVersion, "Harbor must expect the same Pi the tests ran against");
+  assert.equal(a.kwargs.skip_install, true, "use the Pi baked into the image; no nvm download from GitHub per trial");
   assert.equal(a.env.ROUTER_TRACE_OUT, "/out");
   assert.ok(a.env.ROUTER_POLICY.startsWith("policy/"), "policy path is repo-relative");
 });
@@ -111,4 +112,19 @@ test("a receipt exists after a completed call even if agent_settled never fires 
   assert.equal(r.llmCalls, 1); assert.equal(r.final, false);
   await emit("agent_settled");
   assert.equal(JSON.parse(fs.readFileSync(path.join(outDir, "runs", f[0]), "utf8")).final, true);
+});
+
+test("smoke task image: built on the project image (Pi pinned by the lockfile), no per-trial GitHub/nvm download, no secrets copied", () => {
+  const df = fs.readFileSync(path.join(root, "harbor", "smoke", "rh-smoke", "environment", "Dockerfile"), "utf8");
+  const code = df.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
+  const base = fs.readFileSync(path.join(root, "docker", "Dockerfile"), "utf8");
+  const compose = fs.readFileSync(path.join(root, "docker", "compose.yaml"), "utf8");
+  const tag = compose.match(/image:\s*(routed-harness:[\w.]+)/)?.[1];
+  assert.ok(tag, "compose names the project image");
+  assert.match(code, new RegExp(`^FROM ${tag.replace(/\./g, "\\.")}\\s*$`, "m"), "smoke image extends the project image built from current source");
+  assert.match(base, /npm ci/, "Pi comes from the lockfile in the base image");
+  assert.match(piVersion, /^\d+\.\d+\.\d+$/, "Pi is an exact pinned version, not a range");
+  assert.ok(!/raw\.githubusercontent|nvm-sh|install\.sh/.test(code), "no GitHub/nvm download");
+  assert.match(code, /\.nvm\/nvm\.sh/, "shim for the adapter's hard-coded '. ~/.nvm/nvm.sh'");
+  assert.ok(!/\bCOPY\b|\bADD\b|\.env/.test(code), "nothing from the repo (or .env) is copied into the image");
 });
