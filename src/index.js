@@ -122,6 +122,35 @@ export default function routedHarness(pi, opts = {}) {
 
   pi.on("session_compact", safe("session_compact", () => { state.compacted = true; }));
 
+  /** Credentials as Pi's own runtime sees them (not process.env): null when Pi cannot tell us. */
+  const authConfigured = (ctx, rt) => (typeof ctx.modelRegistry?.hasConfiguredAuth === "function" ? Boolean(ctx.modelRegistry.hasConfiguredAuth(rt)) : null);
+
+  /** Models whose provider has no credentials in Pi's runtime are not proposed (never the current model). Reason is traced. */
+  function withAvailableModels(ctx) {
+    const unavailable = [];
+    const models = policy.models.map((m) => {
+      if (!m.allowed || modelKey(m) === modelKey(ctx.model)) return m;
+      const rt = ctx.modelRegistry?.find?.(m.provider, m.id);
+      if (rt && authConfigured(ctx, rt) === false) { unavailable.push(`${modelKey(m)}:no_auth`); return { ...m, allowed: false }; }
+      return m;
+    });
+    return { policy: unavailable.length ? { ...policy, models } : policy, unavailable };
+  }
+
+  /** One place that performs a switch and says WHY it failed. Never throws, never logs secret values. */
+  async function trySetModel(rt, ctx) {
+    const configured = authConfigured(ctx, rt);
+    if (configured === false) return { ok: false, outcome: "failed_no_auth", rule: "provider_auth_unavailable", detail: `Pi has no credentials for provider "${rt.provider}" (check the provider's API-key environment variable is set in Pi's process)` };
+    try {
+      if (await pi.setModel(rt)) return { ok: true };
+      return { ok: false, outcome: configured === true ? "failed_set_model_rejected" : "failed_no_auth", rule: "pi_set_model_failed", detail: configured === true ? "Pi reported credentials but rejected the model selection" : "Pi refused the model selection (credentials unknown)" };
+    } catch (err) {
+      const msg = String(err?.message ?? err).slice(0, 200);
+      const auth = /no api key|api key|credential|unauthori|auth/i.test(msg);
+      return { ok: false, outcome: auth ? "failed_no_auth" : "failed_set_model_error", rule: "pi_set_model_failed", detail: msg };
+    }
+  }
+
   pi.on("turn_start", safe("turn_start", async (_e, ctx) => {
     if (state.pending) { state.pending.switchOutcome ??= "no_assistant_message"; flush(state.pending); state.pending = null; }
     if (!state.enabled || !ctx.model) return;
@@ -134,11 +163,13 @@ export default function routedHarness(pi, opts = {}) {
       noProgressTurns: state.noProgressTurns, cleanTurns: state.cleanTurns,
       contextUtilization: Number.isFinite(window) && window > 0 ? prefixTokens / window : null
     };
+    const avail = withAvailableModels(ctx);
     const { decision, record } = await routeDecision({
-      engine, policy, currentModel: ctx.model, signals, prefixTokens, taskText: latestUserText(ctx),
+      engine, policy: avail.policy, currentModel: ctx.model, signals, prefixTokens, taskText: latestUserText(ctx),
       observedPaths: [...state.observedPaths], taskSpendUsd: state.taskSpendUsd, lastCallAt: state.lastCallAt,
       compactedSinceLastCall: state.compacted, pinned: state.pinned, signal: ctx.signal
     });
+    if (avail.unavailable.length) record.unavailableModels = avail.unavailable;
     state.lastDecision = record; state.pending = record; state.pendingStartedAt = Date.now();
     if (decision.action === "blocked") {
       record.switchOutcome = "blocked_fail_closed";
@@ -148,9 +179,9 @@ export default function routedHarness(pi, opts = {}) {
     if (decision.action !== "switch") { record.switchOutcome = "stay"; return; }
     const rt = ctx.modelRegistry?.find?.(decision.model.provider, decision.model.id);
     if (!rt) { record.action = "stay"; record.policyRule = "candidate_missing_from_pi_registry"; record.switchOutcome = "failed_not_in_registry"; return; }
-    const ok = await pi.setModel(rt);
-    if (ok) { state.switches += 1; record.switchOutcome = "switched"; state.compacted = false; }
-    else { record.action = "stay"; record.policyRule = "pi_set_model_failed"; record.switchOutcome = "failed_no_auth"; }
+    const r = await trySetModel(rt, ctx);
+    if (r.ok) { state.switches += 1; record.switchOutcome = "switched"; state.compacted = false; }
+    else { record.action = "stay"; record.policyRule = r.rule; record.switchOutcome = r.outcome; record.switchError = r.detail; }
   }));
 
   pi.on("message_end", safe("message_end", (event) => {
@@ -203,8 +234,11 @@ export default function routedHarness(pi, opts = {}) {
         const rt = cfg && ctx.modelRegistry?.find?.(cfg.provider, cfg.id);
         if (!cfg) say(`${arg ?? "(none)"} is not in the policy allow-list`, "error");
         else if (!rt) say(`Pi cannot find ${arg} in its registry`, "error");
-        else if (!(await pi.setModel(rt))) say(`No authentication configured for ${arg}`, "error");
-        else { state.pinned = arg; say(`Pinned to ${arg}; automatic switching suspended`, "success"); }
+        else {
+          const r = await trySetModel(rt, ctx);
+          if (!r.ok) say(`Cannot pin ${arg}: ${r.outcome} - ${r.detail}`, "error");
+          else { state.pinned = arg; say(`Pinned to ${arg}; automatic switching suspended`, "success"); }
+        }
       }
       else if (action === "explain") {
         const d = state.lastDecision;

@@ -19,7 +19,7 @@ export function extractUsage(message) {
   };
 }
 
-const SECRET = /(sk-[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._-]{8,}|api[_-]?key["':= ]+[A-Za-z0-9._-]{8,})/gi;
+const SECRET = /(sk-[A-Za-z0-9_-]{8,}|nvapi-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{16,}|Bearer\s+[A-Za-z0-9._-]{8,}|api[_-]?key["':= ]+[A-Za-z0-9._-]{8,})/gi;
 /** Defensive scrub: traces hold ids, numbers and rule names only; strip anything key-shaped from strings. */
 export function redact(value) {
   return JSON.parse(JSON.stringify(value, (_k, v) => (typeof v === "string" ? v.replace(SECRET, "[redacted]") : v)));
