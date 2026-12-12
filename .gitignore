@@ -10,3 +10,12 @@ traces/*
 .DS_Store
 
 .mcp.json
+
+# Python / generated
+__pycache__/
+*.pyc
+
+# Local Harbor run output
+/jobs/
+harbor/jobs/
+harbor/job.local*.json

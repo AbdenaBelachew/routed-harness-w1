@@ -1,5 +1,5 @@
 {
-  "_comment": "Local smoke job. Run from WSL: PYTHONPATH=<repo>/harbor harbor run -c harbor/job.example.json ... (see README). Replace <REPO> with the Linux path, e.g. /mnt/d/tenx/week1/routed-harness-w1. Keys are never written here: pass them with --ae or the shell environment. Agent option skip_install=true: the task image (harbor/smoke/rh-smoke/environment/Dockerfile) provides Node and Pi 1.8.0, so Harbor does not download nvm from GitHub.",
+  "_comment": "Example Harbor job. The bundled smoke task is harbor/smoke/rh-smoke; swap in your own task path as needed. Run from WSL: PYTHONPATH=<repo>/harbor harbor run -c harbor/job.example.json ... (see README). Replace <REPO> with the Linux path, e.g. /mnt/d/tenx/week1/routed-harness-w1. Keys are never written here: pass them with --ae or the shell environment. Agent option skip_install=true: the task image (harbor/smoke/rh-smoke/environment/Dockerfile) provides Node and Pi 1.8.0, so Harbor does not download nvm from GitHub.",
   "job_name": "rh-smoke",
   "n_attempts": 1,
   "agents": [
