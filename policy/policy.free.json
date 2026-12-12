@@ -15,7 +15,7 @@
     "security/"
   ],
   "sensitiveMinimumTier": "frontier",
-  "pinnedDefaultModel": "google/gemini-3.8-flash",
+  "pinnedDefaultModel": "google/gemini-3.5-flash-lite",
   "models": [
     {
       "tier": "economy",
@@ -40,7 +40,7 @@
     {
       "tier": "frontier",
       "provider": "google",
-      "id": "gemini-3.8-flash",
+      "id": "gemini-3.5-flash-lite",
       "allowed": true,
       "pricesUsdPerMillion": {
         "input": 0.75,
