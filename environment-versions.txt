@@ -1,0 +1,8 @@
+Node: v26.14.0
+npm: 11.21.3
+Python: Python 3.14.4
+Git: git version 2.53.0
+Docker: Docker version 29.7.2, build a7dcaa6
+Compose: Docker Compose version v5.4.0
+uv: uv 0.13.13 (x86_64-unknown-linux-gnu)
+Harbor: 0.28.0

@@ -58,7 +58,16 @@ export function estimateNextCall({ prefixTokens, current, candidate, lastCallAt,
     compactedSinceLastCall ? "compaction since last call: prefix changed, cache treated as cold" : null,
     !Number.isFinite(current?.cache?.warmMs) ? "current model cache lifetime unknown: policy default used" : null
   ].filter(Boolean);
+  // Break-even: extra cost of the first call after switching, divided by the per-call saving once both caches are warm.
+  const stayWarmCall = priceCall({ model: current, prefixTokens, warm: true, expectedOutputTokens });
+  const swWarmCall = priceCall({ model: candidate, prefixTokens, warm: true, expectedOutputTokens });
+  const firstCallPenalty = sum(sw.totalUsd, stay.totalUsd === null ? null : -stay.totalUsd);
+  const steadySaving = sum(stayWarmCall.totalUsd, swWarmCall.totalUsd === null ? null : -swWarmCall.totalUsd);
+  const breakEvenCalls = sameModel || firstCallPenalty === null || steadySaving === null ? null
+    : firstCallPenalty <= 0 ? 0 : steadySaving > 0 ? Math.ceil(firstCallPenalty / steadySaving) + 1 : Infinity;
   return {
+    firstCallPenaltyUsd: firstCallPenalty, steadyStateSavingPerCallUsd: steadySaving,
+    breakEvenCalls: breakEvenCalls === Infinity ? "never" : breakEvenCalls,
     prefixTokens, expectedOutputTokens,
     cacheWarm: stayWarm,
     cacheAgeMs: Number.isFinite(lastCallAt) ? Math.max(0, now - lastCallAt) : null,

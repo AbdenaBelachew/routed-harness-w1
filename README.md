@@ -19,10 +19,10 @@ Package `routed-harness` v0.2.0. The base policy is v0.2.0 and the free-route po
 | `src/switch-cost.js` | Cache-aware stay-vs-switch cost estimator. |
 | `src/paths.js` | Sensitive-path detection. |
 | `src/trace.js`, `src/receipt.js` | JSONL decision traces and per-session receipts. |
-| `src/subtask-spec.js` | Sub-task specification builder (child execution is **not** implemented). |
+| `src/subtask-spec.js`, `src/subtask.js` | Sub-task spec builder and fresh-context sub-task router/runner (`/route subtask`). |
 | `policy/policy.json`, `policy/policy.free.json` | Models, prices and cache semantics, kept apart from code. |
 | `test/` | `node --test` suite. |
-| `scripts/` | `catalog.mjs`, `repro-thinking-drop.mjs`. |
+| `scripts/` | `catalog.mjs`, `repro-thinking-drop.mjs`, `switch-example.mjs`, `brier.mjs`, `results-from-receipts.mjs`. |
 | `docker/` | Hardened container used to run tests and Pi. |
 | `harbor/` | Harbor adapter (`routed_pi.py`), `job.example.json`, and the `smoke/rh-smoke` task used by the tests. |
 
@@ -76,7 +76,7 @@ ROUTER_POLICY=policy/policy.free.json pi -e ./src/index.js --provider nvidia --m
 
 Output: `traces/<date>-<label>.jsonl` (decisions) and `runs/<date>-<label>-<sessionId>-receipt.json` (one receipt per session).
 
-In-session commands: `/route` (status), `/route on`, `/route off`, `/route pin <provider/model>`, `/route unpin`, `/route explain`, `/route history`.
+In-session commands: `/route` (status), `/route on`, `/route off`, `/route pin <provider/model>`, `/route unpin`, `/route explain`, `/route history`, `/route subtask <goal> [-- files]`.
 
 Docker and Harbor: see `docker/compose.yaml`, `harbor/job.example.json` (replace `<REPO>`; the bundled task is `harbor/smoke/rh-smoke`). For Harbor, set `skip_install: true`, because the task image must already provide Node and Pi.
 
@@ -88,15 +88,15 @@ npm run check     # syntax check of src/
 npm run docker:test
 ```
 
-The last host run passed 92 of 92 tests. Those tests use a mocked Pi; they are **not** a live Pi run. The Docker suite has not been re-run since the last fix.
+The last host run passed 100 of 100 tests. Those tests use a mocked Pi; they are **not** a live Pi run. The Docker suite has not been re-run since the last fix.
 
 ## 9. Implementation notes
 
 - **Policy and engine are separate.** The engine only *suggests*. `src/policy.js` is independent and fails closed.
 - **Cost estimation is cache-aware.** A missing price stays `null`; it is never treated as 0. Failed provider calls are excluded from receipt totals.
-- **Sensitive paths** in tool calls and prompts are detected by `src/paths.js` and handled by the extension.
+- **Sensitive paths** are matched in `src/paths.js`, fed by observed tool paths in `src/index.js`, and enforced as a floor in `src/policy.js`.
 - **Traces redact secrets** through `redact()` in `src/trace.js`.
 
 ## 10. Limits
 
-The extension has been exercised with a mocked Pi (the test suite) and in local real-Pi and Harbor smoke runs. Those runs are integration checks only. There are no held-out results and no cache-effectiveness claims. Sub-task child execution is not implemented: `src/subtask-spec.js` only builds the spec.
+The extension has been exercised with a mocked Pi (the test suite) and in local real-Pi and Harbor smoke runs. Those runs are integration checks only. There are no held-out results and no cache-effectiveness claims. Sub-task execution is implemented and tested with an injected runner; no live child run is recorded.

@@ -11,7 +11,7 @@ import { buildReceipt } from "../src/receipt.js";
 import { policy, mini, sonnet, opus } from "./helpers.js";
 
 /** Minimal mock of the verified Pi extension surface (on / registerCommand / setModel). */
-function harness({ model = mini, userText = "fix bug", setModelOk = true, pol = policy } = {}) {
+function harness({ model = mini, userText = "fix bug", setModelOk = true, pol = policy, subtaskRunner } = {}) {
   const handlers = {}, commands = {}, notes = [], switched = [];
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "rh-"));
   const pi = {
@@ -25,7 +25,7 @@ function harness({ model = mini, userText = "fix bug", setModelOk = true, pol = 
     sessionManager: { getSessionId: () => "s1", getEntries: () => [{ message: { role: "user", content: userText } }] },
     getContextUsage: () => ({ tokens: 50000 }), signal: undefined
   };
-  let state; routedHarness(pi, { policy: pol, engine: new RulesEngine(), outDir, onState: (s) => (state = s) });
+  let state; routedHarness(pi, { policy: pol, engine: new RulesEngine(), outDir, subtaskRunner, onState: (s) => (state = s) });
   const emit = async (n, e = {}) => { let r; for (const f of handlers[n] ?? []) r = (await f(e, ctx)) ?? r; return r; };
   const trace = () => { const d = path.join(outDir, "traces"); return fs.existsSync(d) ? fs.readdirSync(d).flatMap((f) => fs.readFileSync(path.join(d, f), "utf8").trim().split("\n").map(JSON.parse)) : []; };
   return { emit, ctx, commands, notes, switched, state: () => state, trace, outDir };
@@ -207,4 +207,28 @@ test("modelKey adds the provider prefix when the model ID has none", () => {
     modelKey({ provider: "anthropic", id: "claude-sonnet-4-6" }),
     "anthropic/claude-sonnet-4-6"
   );
+});
+
+test("/route subtask runs a fresh-context child and leaves the parent session untouched", async () => {
+  const calls = [];
+  const h = harness({ model: sonnet, userText: "CANARY-PARENT-TEXT refactor billing", subtaskRunner: async (x) => { calls.push(x); return { ok: true, output: "child done" }; } });
+  await h.emit("session_start");
+  const entriesBefore = JSON.stringify(h.ctx.sessionManager.getEntries());
+  const modelBefore = modelKey(h.ctx.model);
+  await h.commands.route.handler("subtask Rename helper -- src/util.js", h.ctx);
+  assert.equal(calls.length, 1);
+  assert.ok(!calls[0].prompt.includes("CANARY-PARENT-TEXT"), "parent text not in child prompt");
+  assert.equal(calls[0].model.tier, "economy");
+  assert.equal(JSON.stringify(h.ctx.sessionManager.getEntries()), entriesBefore, "parent transcript unchanged");
+  assert.equal(modelKey(h.ctx.model), modelBefore, "parent model unchanged");
+  assert.deepEqual(h.switched, [], "no parent setModel");
+  const rec = h.trace().find((r) => r.event === "subtask");
+  assert.equal(rec.selected, "openai/gpt-5-mini"); assert.equal(rec.ok, true);
+});
+test("/route subtask on a sensitive file is routed to frontier", async () => {
+  const calls = [];
+  const h = harness({ model: mini, subtaskRunner: async (x) => { calls.push(x); return { ok: true, output: "" }; } });
+  await h.emit("session_start");
+  await h.commands.route.handler("subtask Fix refund -- src/payments/refund.js", h.ctx);
+  assert.equal(calls[0].model.tier, "frontier");
 });

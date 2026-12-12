@@ -1,5 +1,5 @@
 {
-  "version": "0.3.0-free",
+  "version": "0.3.1-free",
   "engine": "rules",
   "taskCostCeilingUsd": 2,
   "latencyTargetMs": 45000,
@@ -8,6 +8,8 @@
   "expectedOutputTokens": 800,
   "stepUpSignalsRequired": 2,
   "cleanTurnsBeforeStepDown": 3,
+  "stepDownMinConfidence": 0.7,
+  "maxStepDownTiers": 1,
   "contextUtilizationStepUp": 0.8,
   "sensitivePaths": [
     "payments/",

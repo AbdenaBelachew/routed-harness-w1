@@ -1,6 +1,8 @@
 import { applyPolicy } from "./policy.js";
 import { estimateNextCall } from "./switch-cost.js";
+import { randomUUID } from "node:crypto";
 
+const tierRankOf = (t) => ["economy", "standard", "frontier"].indexOf(t);
 export const modelKey = (m) => {
   if (!m) return "none";
   return m.id?.startsWith(`${m.provider}/`) ? m.id : `${m.provider}/${m.id}`;
@@ -26,8 +28,12 @@ export async function routeDecision({ engine, policy, currentModel, signals, pre
     expectedOutputTokens: policy.expectedOutputTokens ?? 0, compactedSinceLastCall
   });
   const decision = applyPolicy({ suggestion, current, models, policy, estimate, taskSpendUsd, taskText, observedPaths, pinned });
+  const est = decision.estimates ?? null;
   const record = {
+    schemaVersion: 1, decisionId: randomUUID(), routingLevel: "call",
     timestamp: new Date(now).toISOString(), policyVersion: policy.version,
+    policy: { version: policy.version, rule: decision.rule, requestedTier: suggestion.targetTier, finalTier: decision.requiredTier, floor: decision.sensitive ? decision.floor : null, stepDownAllowed: decision.stepDownRejected == null && tierRankOf(suggestion.targetTier) < tierRankOf(current.tier), stepDownRejected: decision.stepDownRejected ?? null },
+    switchEconomics: est ? { prefixTokens: est.prefixTokens, cacheState: est.cacheWarm ? "warm" : "cold", cacheAgeMs: est.cacheAgeMs, stayEstimateUsd: est.stay?.totalUsd ?? null, switchEstimateUsd: est.switch?.totalUsd ?? null, firstCallPenaltyUsd: est.firstCallPenaltyUsd, steadyStateSavingPerCallUsd: est.steadyStateSavingPerCallUsd, breakEvenCalls: est.breakEvenCalls } : null,
     engine: suggestion.engine ?? engine.name ?? "unknown",
     engineInput: { currentTier: current.tier, signals, prefixTokens },
     engineOutput: { targetTier: suggestion.targetTier, reason: suggestion.reason, confidence: suggestion.confidence, fallbackReason: suggestion.fallbackReason ?? null },

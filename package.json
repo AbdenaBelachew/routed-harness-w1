@@ -6,7 +6,7 @@
   "description": "Cache-aware, policy-governed model routing extension for Pi",
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/router.js && node --check src/policy.js && node --check src/switch-cost.js && node --check src/paths.js && node --check src/receipt.js && node --check src/trace.js && node --check src/engines/rules.js && node --check src/engines/llm.js && node --check src/engines/fallback.js",
+    "check": "node --check src/index.js && node --check src/router.js && node --check src/policy.js && node --check src/switch-cost.js && node --check src/paths.js && node --check src/receipt.js && node --check src/trace.js && node --check src/engines/rules.js && node --check src/engines/llm.js && node --check src/engines/fallback.js && node --check src/subtask.js",
     "docker:test": "docker compose -f docker/compose.yaml run --rm routed-harness"
   },
   "devDependencies": {

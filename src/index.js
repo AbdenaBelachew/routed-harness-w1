@@ -10,6 +10,7 @@ import { tierRank } from "./switch-cost.js";
 import { pathIsSensitive, textMentionsSensitivePath } from "./paths.js";
 import { appendJsonl, extractUsage, redact } from "./trace.js";
 import { buildReceipt } from "./receipt.js";
+import { runSubtask, piRunner } from "./subtask.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
@@ -223,10 +224,19 @@ export default function routedHarness(pi, opts = {}) {
 
   const fmt = (d) => d ? `${d.action} (${d.policyRule}) ${d.from} -> ${d.selected}${d.sensitive ? " [sensitive floor " + d.sensitiveFloor + "]" : ""}` : "no decision yet";
   pi.registerCommand("route", {
-    description: "Routed Harness: /route [status|on|off|pin <provider/model>|unpin|explain|history]",
+    description: "Routed Harness: /route [status|on|off|pin <provider/model>|unpin|explain|history|subtask <goal> [-- files]]",
     handler: safe("route_command", async (args, ctx) => {
       const [action = "status", arg] = String(args ?? "").trim().split(/\s+/).filter(Boolean);
       const say = (t, lvl = "info") => ctx.ui?.notify?.(t, lvl);
+      if (action === "subtask") {
+        // /route subtask <goal words> [-- file1 file2 ...]: fresh-context child. The parent session and its model are not touched.
+        const raw = String(args).trim().replace(/^subtask\s*/, "");
+        const [goal, files = ""] = raw.split(/\s+--\s+/);
+        const spec = { goal, relevantFiles: files.split(/\s+/).filter(Boolean) };
+        const out = await runSubtask({ spec, policy, runner: opts.subtaskRunner ?? piRunner({ extensionPath: path.join(repoRoot, "src", "index.js") }), onRecord: (r) => flush({ sessionId: state.sessionId, ...r }) });
+        if (out.action === "blocked") return say(`Sub-task BLOCKED: ${out.reason}`, "error");
+        return say(`Sub-task on ${out.record.selected} (${out.policyRule}), ok=${out.record.ok}\n${String(out.result?.output ?? out.result?.error ?? "").slice(0, 2000)}`, out.record.ok ? "info" : "error");
+      }
       if (action === "off") { state.enabled = false; say(`Routing OFF; staying on ${modelKey(ctx.model)} (no automatic switches)`, "warning"); }
       else if (action === "on") { state.enabled = true; state.pinned = null; say("Automatic routing ON"); }
       else if (action === "unpin") { state.pinned = null; say("Unpinned; routing continues per enabled state"); }

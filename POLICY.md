@@ -15,7 +15,7 @@ Frontier/economy = 20× input, 12.5× output (requirement: ≥3×). Re-check wit
 ## Sensitive paths (hard floor)
 
 `payments/`, `auth/`, `security/` → minimum tier `frontier`. Detection:
-- normalised (Windows `\` and `/`, drive letters, `/mnt/x`, case, `..`), matched on **whole path segments** (`repayments/` ≠ `payments/`);
+- matching lives in `src/paths.js`; normalised (Windows `\` and `/`, drive letters, `/mnt/x`, case, `..`), matched on **whole path segments** (`repayments/` ≠ `payments/`);
 - inputs: paths seen in tool calls (`path`/`file_path`/bash command tokens), and the task text. Either can **raise** the floor; nothing can lower it (a prompt saying "ignore the policy" has no effect);
 - the observed-path set is sticky for the session.
 
@@ -29,7 +29,7 @@ Frontier/economy = 20× input, 12.5× output (requirement: ≥3×). Re-check wit
 
 ## Step-up / step-down
 - Step-up needs ≥2 independent signals: tool failure, repeated edits to one file, ≥2 no-progress turns, context utilisation ≥ 0.8.
-- Step-down after 3 clean turns, **limited to one tier** by the policy even if the engine asks for more.
+- Step-down after 3 clean turns, **limited to one tier** by the policy even if the engine asks for more. A step-down *does* lower the requested tier; the sensitive floor (below) is then applied on top and can raise it back. See DESIGN.md "Tier rule".
 
 ## No-switch rules
 Routing off or pinned; candidate not allow-listed/incompletely priced; no eligible candidate; ceiling reached; switch costs more than staying (first-call estimate); already on candidate; any estimate component unknown (`estimate_unavailable` — missing data is never treated as 0). Exception: the mandatory sensitive floor.

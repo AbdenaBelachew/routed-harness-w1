@@ -31,13 +31,20 @@ export function applyPolicy({ suggestion, current, models, policy, estimate, est
 
   let requestedRank = reqRank;
   let steppedDownLimited = false;
+  let stepDownRejected = null;
+  // A step-down below the current tier needs enough engine confidence; otherwise policy holds the current tier.
+  if (reqRank < curRank && !(suggestion.confidence >= (policy.stepDownMinConfidence ?? 0))) {
+    requestedRank = curRank; stepDownRejected = "confidence_below_minimum";
+  }
   // one-tier step-down over the tiers that have an eligible model (a 2-tier pool steps frontier -> economy directly)
   const below = TIERS.filter((t) => models.some((m) => isEligible(m) && m.tier === t)).map(tierRank).filter((r) => r < curRank);
-  const oneStep = below.length ? Math.max(...below) : curRank - 1;
-  if (reqRank < oneStep) { requestedRank = oneStep; steppedDownLimited = true; }
+  const maxDown = Math.max(1, policy.maxStepDownTiers ?? 1);
+  const sortedBelow = [...below].sort((a, b) => b - a);
+  const oneStep = sortedBelow.length ? sortedBelow[Math.min(maxDown, sortedBelow.length) - 1] : curRank - 1;
+  if (stepDownRejected === null && reqRank < oneStep) { requestedRank = oneStep; steppedDownLimited = true; }
   const requiredRank = Math.max(requestedRank, tierRank(floor));
   const requiredTier = TIERS[requiredRank];
-  const base = { sensitive, floor, requiredTier, steppedDownLimited };
+  const base = { sensitive, floor, requiredTier, steppedDownLimited, stepDownRejected };
 
   if (pinned) return { action: "stay", model: current, rule: "manual_pin", ...base };
 
